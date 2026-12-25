@@ -819,6 +819,40 @@ html.kids-mode .card.focused { box-shadow: 0 0 0 6px #ffcf3f, 0 20px 40px rgba(0
 html.kids-mode .card-channel { background: linear-gradient(145deg, #5b3fd1, #2c1f78); }
 html.kids-mode #ticker { display: none; }
 html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
+
+/* Channel badges when the provider sends no logo */
+.chl { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+.chl img { width: 100%; height: 100%; object-fit: contain; }
+.chl .chb { display: none; }
+.chl.off .chb { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; gap: 6px; border-radius: inherit;
+  background: linear-gradient(135deg, hsl(var(--h), 55%, 34%), hsl(calc(var(--h) + 40), 60%, 22%)); color: #fff; }
+.chb b { font-weight: 800; font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
+.chb em { font-style: normal; font-weight: 900; font-size: 20px; color: #ffe08a; }
+.vrow .chl.lg { width: 76px; height: 46px; border-radius: 9px; background: rgba(255,255,255,.04); }
+.vrow .chl.lg .chb b { font-size: 11px; }
+.vrow .chl.lg .chb em { font-size: 17px; }
+.clogo .chl.big { position: relative; width: 100%; height: 100%; border-radius: 0; font-size: inherit; color: #fff; }
+.clogo .chl.big img { max-width: 70%; max-height: 80px; width: auto; height: auto; }
+.clogo .chl.big .chb { position: absolute; font-size: inherit; color: #fff; background: none; }
+.clogo .chl.big.off .chb { display: flex; }
+.clogo .chl.big .chb b { font-size: 22px; }
+.clogo .chl.big .chb em { font-size: 40px; }
+.pl-tried { margin-top: 12px; font-size: 16px; line-height: 1.6; color: rgba(255,255,255,.55); direction: rtl; }
+.rd-wait { color: var(--ac); }
+
+/* Playback check */
+.diag { height: 100%; display: flex; flex-direction: column; padding: 0 30px 20px; }
+.dg-head { margin-bottom: 10px; }
+.dg-t { font-size: 34px; font-weight: 800; }
+.dg-s { font-size: 19px; color: var(--t2); margin-top: 4px; line-height: 1.5; }
+.dg-list { flex: 1; overflow: hidden; columns: 2; column-gap: 26px; column-fill: auto; }
+.dg-sec { font-size: 18px; color: var(--ac); font-weight: 700; margin: 10px 4px 4px; break-after: avoid; }
+.dg-row { display: grid; grid-template-columns: 26px 250px 1fr; align-items: center; gap: 8px; padding: 6px 12px; margin: 4px 0; border-radius: 10px; background: var(--s1); font-size: 17px; break-inside: avoid; }
+.dg-row.ok .dg-i { color: #6fcf97; } .dg-row.bad .dg-i { color: #ff7b7b; }
+.dg-i { font-size: 20px; font-weight: 900; text-align: center; }
+.dg-w { color: var(--t2); font-size: 15px; direction: auto; overflow-wrap: anywhere; }
+.dg-acts { padding-top: 10px; display: flex; gap: 20px; align-items: center; }
+.dg-done { margin: 8px 4px; color: var(--t2); font-size: 16px; break-inside: avoid; }
 </style>
   <!-- Samsung TV APIs (AVPlay). Ignored where the TV does not provide them. -->
   <script src="$WEBAPIS/webapis/webapis.js"></script>
@@ -910,6 +944,7 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <script src="js/library.js"></script>
   <script src="js/kids.js"></script>
   <script src="js/remote.js"></script>
+  <script src="js/diag.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/account.js"></script>
   <script src="js/app.js"></script>

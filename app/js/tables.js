@@ -1,7 +1,8 @@
 /* League tables and top scorers (ESPN public data, no key). */
 var Standings = (function () {
   var cache = {};
-  var TABLE_LEAGUES = ['egy.1', 'eng.1', 'esp.1', 'uefa.champions', 'ita.1', 'ger.1', 'fra.1', 'ksa.1', 'uefa.europa', 'caf.champions'];
+  var TABLE_LEAGUES = ['egy.1', 'eng.1', 'esp.1', 'uefa.champions', 'ita.1', 'ger.1', 'fra.1', 'ksa.1', 'uefa.europa', 'caf.conf'];
+  function s365(league) { var l = LEAGUES.filter(function (x) { return x.id === league; })[0]; return l && l.s365; }
 
   function cached(k, maxAge, fn) {
     var c = cache[k];
@@ -15,6 +16,7 @@ var Standings = (function () {
   }
 
   function table(league) {
+    if (s365(league)) return cached('t:' + league, 15 * 60000, function () { return S365.standings(s365(league)); });
     return cached('t:' + league, 15 * 60000, function () {
       return Net.json('https://site.api.espn.com/apis/v2/sports/soccer/' + league + '/standings', 20000).then(function (d) {
         var groups = (d.children && d.children.length ? d.children : [d]).map(function (c) {
@@ -36,7 +38,22 @@ var Standings = (function () {
     });
   }
 
+  function scorers365(comp) {
+    return Net.json('https://webws.365scores.com/web/stats/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&userCountryId=131&competitions=' + comp, 20000).then(function (d) {
+      var tables = (d.stats && d.stats.athletesStats && d.stats.athletesStats.tables) || [];
+      var t = tables.filter(function (x) { return x.id === 1; })[0] || tables[0] || {};
+      return (t.rows || []).slice(0, 25).map(function (r, i) {
+        var e = r.entity || {}, team = r.competitorId || e.competitorId || '';
+        var g = (r.stats || []).filter(function (x) { return x.typeId === 1; })[0] || (r.stats || [])[0] || {};
+        return { rank: i + 1, id: e.id, name: e.name || '', goals: Math.round(Number(g.value) || 0), matches: '',
+          team: e.competitorName || '', teamLogo: team ? S365.logo(team, 1) : '',
+          photo: e.id ? 'https://imagecache.365scores.com/image/upload/f_png,w_96,h_96,c_limit,q_auto:eco,d_Athletes:default.png/v1/Athletes/' + e.id : '' };
+      });
+    });
+  }
+
   function scorers(league) {
+    if (s365(league)) return cached('s:' + league, 30 * 60000, function () { return scorers365(s365(league)); });
     return cached('s:' + league, 30 * 60000, function () {
       return Net.json('https://site.api.espn.com/apis/site/v2/sports/soccer/' + league + '/statistics', 20000).then(function (d) {
         var g = (d.stats || []).filter(function (x) { return x.name === 'goalsLeaders'; })[0];

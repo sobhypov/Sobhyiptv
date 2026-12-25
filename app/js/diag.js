@@ -1,0 +1,171 @@
+/*
+ * Playback check: runs on the TV and shows, in plain words, what works there and what does not:
+ * the app's service, Samsung's player, test streams from the open web, and the user's own
+ * subscription (TS and HLS, one at a time). Addresses are shown by host only, never with the
+ * user name or password. The result is also kept on the service so the phone page can show it.
+ */
+var Diag = (function () {
+  var TESTS = {
+    hls: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    mp4: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+    mp3: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'
+  };
+
+  function host(u) { var m = /^https?:\/\/([^\/:?#]+)/i.exec(u || ''); return m ? m[1] : '?'; }
+  function ext(u) { var m = /\.([a-z0-9]{2,4})(\?|$)/i.exec(String(u || '').split('?')[0]); return m ? m[1] : ''; }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* Plays one address in a hidden media element for up to `ms` and reports what happened. */
+  function tryMedia(url, kind, ms) {
+    return new Promise(function (resolve) {
+      var m = document.createElement(kind === 'audio' ? 'audio' : 'video');
+      m.setAttribute('playsinline', '');
+      m.muted = kind !== 'audio';
+      m.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+      document.body.appendChild(m);
+      var t0 = Date.now(), done = false, startT = 0;
+      function end(ok, why) {
+        if (done) return;
+        done = true;
+        clearInterval(iv); clearTimeout(dog);
+        var info = { ok: ok, why: why, ms: Date.now() - t0, net: m.networkState, ready: m.readyState };
+        try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) { /* ignore */ }
+        setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 300);
+        resolve(info);
+      }
+      m.addEventListener('error', function () { var e = m.error; end(false, 'خطأ ' + (e ? e.code : '?') + (e && e.message ? ' ' + e.message.slice(0, 60) : '')); });
+      var iv = setInterval(function () {
+        if (m.currentTime > startT + 0.4) end(true, 'شغال');
+        else if (!startT && m.currentTime > 0) startT = m.currentTime;
+      }, 300);
+      var dog = setTimeout(function () { end(false, 'مفيش صورة/صوت خلال ' + Math.round(ms / 1000) + ' ثانية (net ' + m.networkState + ', ready ' + m.readyState + ')'); }, ms);
+      try {
+        m.src = url;
+        var p = m.play();
+        if (p && p.catch) p.catch(function (e) { if (e && e.name !== 'AbortError') end(false, e.name); });
+      } catch (e) { end(false, String(e && e.message || e)); }
+    });
+  }
+
+  /* Asks the server for the first bytes of a stream through the service, to see its answer code. */
+  function probe(url) {
+    if (!Net.proxy) return Promise.resolve('الخدمة مش شغالة');
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    return fetch(Net.proxy + '/probe?url=' + encodeURIComponent(url), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { clearTimeout(t); return 'رد السيرفر ' + j.status + (j.type ? ' · ' + j.type : '') + (j.redirect ? ' · بيحوّل لـ ' + j.redirect : ''); },
+        function (e) { clearTimeout(t); return 'مفيش رد (' + (e && e.name || 'خطأ') + ')'; });
+  }
+
+  function fetchCheck(name, url, viaProxy) {
+    var u = viaProxy ? (Net.proxy ? Net.url(url) : null) : url;
+    if (!u) return Promise.resolve({ name: name, ok: false, why: 'الخدمة مش شغالة' });
+    var t0 = Date.now();
+    return fetch(u, { cache: 'no-store' }).then(function (r) {
+      return { name: name, ok: r.ok, why: 'HTTP ' + r.status + ' · ' + (Date.now() - t0) + 'ms' };
+    }, function (e) { return { name: name, ok: false, why: (e && e.name) || 'فشل' }; });
+  }
+
+  function model() {
+    try { return webapis.productinfo.getRealModel() + ' · ' + webapis.productinfo.getFirmware(); } catch (e) { /* ignore */ }
+    return navigator.userAgent.replace(/^.*\((.*?)\).*$/, '$1').slice(0, 60);
+  }
+
+  /* Runs every check in turn; onStep(list) is called as results arrive. */
+  function run(onStep) {
+    var out = [];
+    function add(r) { out.push(r); onStep(out); return r; }
+    function sec(t) { add({ section: t }); }
+
+    sec('التطبيق والتليفزيون');
+    add({ name: 'الجهاز', ok: true, why: model() });
+    add({ name: 'خدمة التطبيق', ok: !!Net.proxy, why: Net.proxy ? 'شغالة (نسخة ' + (Net.status.version || '?') + ')' : 'مش شغالة لحد دلوقتي (' + Net.status.tries + ' محاولة)' });
+    add({ name: 'مشغّل سامسونج AVPlay', ok: Player.hasAVPlay(), why: Player.hasAVPlay() ? 'متاح' : 'مش متاح في الصفحة دي' });
+    var v = document.createElement('video');
+    add({ name: 'HLS في مشغّل التليفزيون', ok: !!(v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL')), why: v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL') || 'لأ' });
+    add({ name: 'MPEG-TS في مشغّل التليفزيون', ok: !!v.canPlayType('video/mp2t'), why: v.canPlayType('video/mp2t') || 'مش معروف' });
+    add({ name: 'MSE (للمشغّلات الإضافية)', ok: !!window.MediaSource, why: window.MediaSource ? 'متاح' : 'مش متاح' });
+
+    return Promise.resolve().then(function () {
+      sec('النت');
+      return Promise.all([
+        fetchCheck('ESPN (الماتشات)', 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard'),
+        fetchCheck('365Scores (الدوري المصري) مباشر', 'https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&competitions=552'),
+        fetchCheck('365Scores عن طريق الخدمة', 'https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&competitions=552', true)
+      ]).then(function (rs) { rs.forEach(add); });
+    }).then(function () {
+      sec('بث تجريبي من النت (مش من اشتراكك)');
+      return tryMedia(TESTS.hls, 'video', 12000).then(function (r) { add({ name: 'فيديو HLS تجريبي', ok: r.ok, why: r.why }); })
+        .then(function () { return tryMedia(TESTS.mp4, 'video', 12000); }).then(function (r) { add({ name: 'فيديو MP4 تجريبي', ok: r.ok, why: r.why }); })
+        .then(function () { return tryMedia(TESTS.mp3, 'audio', 10000); }).then(function (r) { add({ name: 'صوت MP3 تجريبي', ok: r.ok, why: r.why }); });
+    }).then(function () {
+      if (!IPTV.hasSub() || !IPTV.isXtream()) return;
+      sec('اشتراكك');
+      return IPTV.loadLive().then(function (live) {
+        var ch = (live.channels || []).filter(function (c) { return c.streamId; })[0];
+        if (!ch) { add({ name: 'قناة للتجربة', ok: false, why: 'مش لاقي قنوات' }); return; }
+        var base = IPTV.liveUrl(ch.streamId).replace(/\.(ts|m3u8)$/i, '');
+        add({ name: 'القناة اللي بجرّبها', ok: true, why: ch.name + ' · ' + host(base) });
+        return probe(base + '.ts').then(function (s) { add({ name: 'السيرفر (TS)', ok: /\s2\d\d/.test(s), why: s }); })
+          .then(function () { return wait(1500); })
+          .then(function () { return tryMedia(base + '.ts', 'video', 15000); }).then(function (r) { add({ name: 'تشغيل TS في مشغّل التليفزيون', ok: r.ok, why: r.why }); })
+          .then(function () { return wait(2000); })
+          .then(function () { return tryMedia(base + '.m3u8', 'video', 15000); }).then(function (r) { add({ name: 'تشغيل HLS في مشغّل التليفزيون', ok: r.ok, why: r.why }); });
+      }, function (e) { add({ name: 'قايمة القنوات', ok: false, why: e.message }); });
+    }).then(function () {
+      var last = null;
+      try { last = JSON.parse(localStorage.getItem('sobhy_lastplay') || 'null'); } catch (e) { /* ignore */ }
+      if (last && last.log && last.log.length) {
+        sec('آخر محاولة تشغيل فشلت (' + (last.name || '') + ')');
+        last.log.forEach(function (x) { add({ name: x.name, ok: false, why: x.why }); });
+      }
+      share(out);
+      return out;
+    });
+  }
+
+  function share(list) {
+    if (!Net.proxy) return;
+    try {
+      fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ at: Date.now(), app: '2.3.0', items: list }) }).catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
+  return { run: run, host: host, ext: ext };
+})();
+
+Screens.diag = {
+  title: 'فحص التشغيل', nav: 'فحص', icon: 'search', hidden: true,
+  mount: function (root) {
+    root.innerHTML = '';
+    var wrap = h('<div class="diag"><div class="dg-head"><div class="dg-t">فحص التشغيل</div><div class="dg-s">بيجرّب الخدمة والمشغّل وبث تجريبي واشتراكك. بياخد حوالي دقيقة. صوّر الشاشة لما يخلص لو حاجة مش شغالة.</div></div><div class="dg-list"></div><div class="dg-acts"></div></div>');
+    root.appendChild(wrap);
+    var list = U.$('.dg-list', wrap), acts = U.$('.dg-acts', wrap);
+    var btn = h('<div class="hbtn primary">' + ICONS.icon('search') + ' ابدأ الفحص</div>');
+    acts.appendChild(btn);
+    Nav.make(btn, function () { start(); });
+    Nav.scroller(wrap, list);
+    function draw(items) {
+      list.innerHTML = items.map(function (r) {
+        if (r.section) return '<div class="dg-sec">' + U.esc(r.section) + '</div>';
+        return '<div class="dg-row ' + (r.ok ? 'ok' : 'bad') + '"><span class="dg-i">' + (r.ok ? '✓' : '✗') + '</span><span class="dg-n">' + U.esc(r.name) + '</span><span class="dg-w">' + U.esc(r.why || '') + '</span></div>';
+      }).join('');
+    }
+    var running = false;
+    function start() {
+      if (running) return;
+      running = true;
+      btn.innerHTML = ICONS.icon('search') + ' بيفحص…';
+      if (typeof Radio !== 'undefined') Radio.stop();
+      Diag.run(draw).then(function () {
+        running = false;
+        btn.innerHTML = ICONS.icon('search') + ' افحص تاني';
+        list.appendChild(h('<div class="dg-done">خلص الفحص. النتيجة كمان على صفحة الموبايل (الإعدادات ← ريموت الموبايل ← نتيجة الفحص).</div>'));
+      }, function (e) { running = false; btn.innerHTML = 'افحص تاني'; U.toast('الفحص وقف: ' + (e && e.message)); });
+    }
+    setTimeout(function () { Nav.focus(btn); }, 50);
+    start();
+  }
+};

@@ -27,21 +27,68 @@ var Net = (function () {
     });
   }
 
+  /* TizenBrew starts the module's service at the same time as the page, and fetching it can take
+     a while, so a missed first ping is normal: keep asking in the background and switch over
+     as soon as it answers. */
+  var listeners = [], tries = 0, pinging = false;
+  api.status = { service: 'checking', version: '', since: 0, tries: 0 };
+  function ping(ms) {
+    return tfetch(PROXY + '/ping', ms || 2500).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) {
+        var was = api.proxy;
+        api.proxy = PROXY;
+        api.status.service = 'on'; api.status.version = j.version || ''; api.status.since = api.status.since || Date.now();
+        if (!was) listeners.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+        return true;
+      }
+      throw new Error('bad ping');
+    });
+  }
+  function loop() {
+    if (api.proxy || pinging) return;
+    pinging = true; tries++; api.status.tries = tries;
+    ping(2500).then(function () { pinging = false; }, function () {
+      pinging = false;
+      api.status.service = tries < 20 ? 'checking' : 'off';
+      setTimeout(loop, tries < 20 ? 2000 : 30000);
+    });
+  }
+  api.onProxy = function (fn) { if (api.proxy) fn(); else listeners.push(fn); };
   api.init = function () {
-    return tfetch(PROXY + '/ping', 2500).then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.ok) api.proxy = PROXY;
-    }).catch(function () { api.proxy = null; });
+    // Wait up to about 4 seconds for the service at start, then carry on and keep checking.
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() { if (!done) { done = true; resolve(); } }
+      api.onProxy(finish);
+      loop();
+      setTimeout(function () { if (!api.proxy) { pinging = false; } finish(); }, 4000);
+      (function retryFast(n) { if (api.proxy || done || n > 3) return; setTimeout(function () { if (!api.proxy && !pinging) loop(); retryFast(n + 1); }, 1000); })(0);
+    });
   };
+  /* While the service is still starting, try direct first, then through the service. */
 
   api.url = function (u, rewrite) {
     if (!api.proxy) return u;
     return api.proxy + '/proxy?' + (rewrite ? 'rw=1&' : '') + 'url=' + encodeURIComponent(u);
   };
 
-  api.text = function (u, ms) {
-    return tfetch(api.url(u), ms || 25000).then(function (r) {
+  function get(url, ms) {
+    return tfetch(url, ms).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.text();
+    });
+  }
+  api.text = function (u, ms) {
+    ms = ms || 25000;
+    if (api.proxy) {
+      // Through the service; if it has stopped answering, fall back to a direct request.
+      return get(api.url(u), ms).catch(function (e) {
+        return get(u, ms).catch(function () { throw e; });
+      });
+    }
+    return get(u, ms).catch(function (e) {
+      // Direct failed (often a site without CORS headers): give the service one more chance.
+      return ping(2000).then(function () { return get(api.url(u), ms); }, function () { throw e; });
     });
   };
 

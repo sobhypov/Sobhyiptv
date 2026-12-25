@@ -38,6 +38,8 @@ var Follow = (function () {
   function leagues() {
     var d = data(), out = [];
     d.teams.concat(d.matches).forEach(function (x) { if (x.league && out.indexOf(x.league) < 0) out.push(x.league); });
+    // A team from the Egyptian feed also plays in the cups there.
+    if (d.teams.some(function (t) { return /^365:/.test(t.id); })) ['egy.1', 'egy.cup', 'egy.lcup', 'caf.conf'].forEach(function (l) { if (out.indexOf(l) < 0) out.push(l); });
     return out;
   }
 

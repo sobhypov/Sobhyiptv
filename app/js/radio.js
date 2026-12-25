@@ -6,7 +6,7 @@
 var Radio = (function () {
   var HOSTS = ['de1', 'de2', 'fi1', 'nl1'];
   var cache = {};
-  var audio = null, cur = null, retry = 0;
+  var audio = null, cur = null, retry = 0, live = false, cands = [], dog = null;
   var CATS = [
     { id: 'quran', name: 'القرآن الكريم', q: [['name', 'القرآن الكريم'], ['tag', 'quran'], ['name', 'quran']] },
     { id: 'eg', name: 'إذاعات مصر', q: [['countrycode', 'EG']] },
@@ -31,7 +31,7 @@ var Radio = (function () {
       seen[k] = 1;
       return true;
     }).map(function (s) {
-      return { id: s.stationuuid, name: String(s.name || '').trim(), url: s.url_resolved, logo: s.favicon || '', country: s.country || '', codec: s.codec || '', bitrate: s.bitrate || 0, tags: s.tags || '' };
+      return { id: s.stationuuid, name: String(s.name || '').trim(), url: s.url_resolved, alt: s.url && s.url !== s.url_resolved ? s.url : '', logo: s.favicon || '', country: s.country || '', codec: s.codec || '', bitrate: s.bitrate || 0, tags: s.tags || '' };
     });
   }
 
@@ -53,24 +53,52 @@ var Radio = (function () {
   function el() {
     if (!audio) {
       audio = document.getElementById('radio-audio');
-      audio.addEventListener('playing', function () { retry = 0; ui(); });
-      audio.addEventListener('pause', ui);
-      audio.addEventListener('error', function () {
-        if (!cur) return;
-        if (retry++ < 2) setTimeout(function () { if (cur) { audio.src = cur.url; audio.play().catch(function () {}); } }, 1500);
-        else { U.toast('الإذاعة دي مش شغالة دلوقتي، جرّب غيرها'); stop(); }
-      });
+      audio.addEventListener('playing', function () { live = true; clearTimeout(dog); ui(); });
+      audio.addEventListener('pause', function () { live = false; ui(); });
+      audio.addEventListener('waiting', function () { live = false; ui(); });
+      audio.addEventListener('error', function () { if (cur && audio.getAttribute('src')) next('error ' + (audio.error ? audio.error.code : '')); });
     }
     return audio;
   }
 
-  function play(st) {
+  /* The ways to reach one station: its resolved address, its listed address, and the plain-http
+     form of each (some TVs refuse a station's certificate). */
+  function candidates(st) {
+    var out = [];
+    [st.url, st.alt].forEach(function (u) {
+      if (!u) return;
+      if (out.indexOf(u) < 0) out.push(u);
+      if (/^https:/i.test(u)) { var h = u.replace(/^https:/i, 'http:'); if (out.indexOf(h) < 0) out.push(h); }
+    });
+    return out;
+  }
+
+  function tryNext() {
     var a = el();
+    var u = cands.shift();
+    if (!u) { U.toast('الإذاعة دي مش شغالة دلوقتي، جرّب غيرها'); stop(); return; }
+    live = false;
+    a.src = u;
+    a.volume = 1;
+    a.muted = false;
+    a.play().catch(function (e) { if (e && e.name === 'NotSupportedError') next('not supported'); });
+    clearTimeout(dog);
+    dog = setTimeout(function () { if (cur && !live) next('timeout'); }, 12000);
+    ui();
+  }
+
+  function next(why) {
+    console.log('[radio] ' + why);
+    clearTimeout(dog);
+    try { el().pause(); el().removeAttribute('src'); el().load(); } catch (e) { /* ignore */ }
+    setTimeout(tryNext, 300);
+  }
+
+  function play(st) {
     cur = st;
     retry = 0;
-    a.src = st.url;
-    a.volume = 1;
-    a.play().catch(function () { /* the error event reports it */ });
+    cands = candidates(st);
+    tryNext();
     // Tell the directory which station was played (it keeps its list of popular stations this way).
     fetchHosts('/json/url/' + encodeURIComponent(st.id)).catch(function () {});
     ui();
@@ -78,13 +106,14 @@ var Radio = (function () {
 
   function stop() {
     if (!audio) return;
-    cur = null;
+    cur = null; live = false; cands = []; clearTimeout(dog);
     try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) { /* ignore */ }
     ui();
   }
 
   function toggle() { if (!cur) return; if (el().paused) el().play().catch(function () {}); else el().pause(); }
-  function playing() { return !!cur && audio && !audio.paused; }
+  function playing() { return !!cur && audio && !audio.paused && live; }
+  function loading() { return !!cur && audio && !audio.paused && !live; }
   function current() { return cur; }
 
   function isFav(st) { return (Store.get('radioFavs') || []).some(function (x) { return x.id === st.id; }); }
@@ -123,7 +152,7 @@ var Radio = (function () {
   function screenOn() { clearInterval(offTimer); document.getElementById('screen-off').classList.add('hidden'); }
   function isOff() { var o = document.getElementById('screen-off'); return o && !o.classList.contains('hidden'); }
 
-  return { CATS: CATS, list: list, play: play, stop: stop, toggle: toggle, playing: playing, current: current, isFav: isFav, toggleFav: toggleFav,
+  return { CATS: CATS, list: list, play: play, stop: stop, toggle: toggle, playing: playing, loading: loading, current: current, isFav: isFav, toggleFav: toggleFav,
     onChange: onChange, screenOff: screenOff, screenOn: screenOn, isOff: isOff };
 })();
 
@@ -164,9 +193,10 @@ Screens.radio = {
     if (!s) { info.innerHTML = '<div class="rd-now empty">' + ICONS.icon('radio') + '<div class="iname">اختار إذاعة</div><div class="imeta">الراديو بيفضل شغال وإنت بتتنقل في التطبيق، وتقدر تطفي الشاشة وتسمع.</div></div>'; return; }
     info.innerHTML = '<div class="rd-now"><div class="rd-art">' + U.logo(s.logo, s.name, 'rd-big', ICONS.icon('radio')) + '<span class="eq big' + (Radio.playing() ? ' on' : '') + '"><i></i><i></i><i></i><i></i><i></i></span></div>' +
       '<div class="iname">' + U.esc(s.name) + '</div><div class="imeta">' + U.esc([s.country, s.codec, s.bitrate ? s.bitrate + 'kbps' : ''].filter(Boolean).join(' · ')) + '</div>' +
+      (Radio.loading() ? '<div class="imeta rd-wait">بيتصل بالإذاعة…</div>' : '') +
       '<div class="rd-acts"></div></div>';
     var acts = U.$('.rd-acts', info);
-    [[Radio.playing() ? 'إيقاف مؤقت' : 'تشغيل', function () { Radio.toggle(); }], ['إطفاء الشاشة', function () { Radio.screenOff(); }], ['إيقاف الراديو', function () { Radio.stop(); }]].forEach(function (a, i) {
+    [[Radio.playing() || Radio.loading() ? 'إيقاف مؤقت' : 'تشغيل', function () { Radio.toggle(); }], ['إطفاء الشاشة', function () { Radio.screenOff(); }], ['إيقاف الراديو', function () { Radio.stop(); }]].forEach(function (a, i) {
       var b = h('<div class="row' + (i === 0 ? ' btn' : '') + '">' + a[0] + '</div>');
       Nav.make(b, a[1]);
       acts.appendChild(b);

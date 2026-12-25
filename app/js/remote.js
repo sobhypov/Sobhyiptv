@@ -36,6 +36,15 @@ var PhoneRemote = (function () {
   function handle(ev) {
     if (ev.type === 'text') return text(ev.t);
     if (ev.type === 'ads') return Ads.fromPhone(ev);
+    if (ev.type === 'keys') {
+      var clean = function (k) { return String(k || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 300); };
+      if (clean(ev.tmdb)) Store.set('tmdbKey', clean(ev.tmdb));
+      if (clean(ev.omdb)) Store.set('omdbKey', clean(ev.omdb));
+      if (typeof Ratings !== 'undefined' && Ratings.reset) Ratings.reset();
+      U.toast('وصلت مفاتيح التقييمات من الموبايل واتحفظت على التليفزيون');
+      if (App.current() === 'settings') Screens.settings.build();
+      return;
+    }
     var k = ev.k;
     if (MAP[k]) return press(MAP[k]);
     if (/^\d$/.test(k)) return press(48 + Number(k));

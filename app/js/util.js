@@ -84,8 +84,26 @@ var U = (function () {
   function initials(name) {
     var w = String(name || '').replace(/[^\w\u0600-\u06FF ]/g, ' ').trim().split(/\s+/).filter(Boolean);
     if (!w.length) return '?';
-    if (/[\u0600-\u06FF]/.test(w[0])) return w[0].charAt(0) + (w[1] ? ' ' + w[1].charAt(0) : '');
+    if (/[\u0600-\u06FF]/.test(w[0])) {
+      var ar = function (x) { return /^ال/.test(x) && x.length > 3 ? x.charAt(2) : x.charAt(0); };
+      return ar(w[0]) + (w[1] ? ' ' + ar(w[1]) : '');
+    }
     return (w[0].charAt(0) + (w[1] ? w[1].charAt(0) : w[0].charAt(1) || '')).toUpperCase();
+  }
+  /* A channel badge for when the provider sends no logo: the brand word and the channel number,
+     on a colour picked from the brand so the same family of channels looks the same. */
+  function chBadge(name) {
+    var n = String(name || '').replace(/[|\[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
+    var words = n.split(' ').filter(function (w) { return !/^(HD|FHD|SD|UHD|4K|HQ|LOW|MINI|NANO|PURE|H265|HEVC|\d+K|\d+(\.\d+)?M|\d\/\d+M|AR|EN|TV)$/i.test(w); });
+    var brand = (words[0] || n.split(' ')[0] || '?').slice(0, 6);
+    var numM = /(?:^|\s)(\d{1,3})(?=\s|$)/.exec(n.replace(/\b\d+(K|M)\b/gi, ' '));
+    var h = 0; for (var i = 0; i < brand.length; i++) h = (h * 31 + brand.toUpperCase().charCodeAt(i)) % 360;
+    return '<span class="chb" style="--h:' + h + '"><b>' + esc(brand) + '</b>' + (numM ? '<em>' + numM[1] + '</em>' : '') + '</span>';
+  }
+  function chLogo(src, name, cls) {
+    var badge = chBadge(name);
+    if (!src) return '<span class="chl ' + (cls || '') + ' off">' + badge + '</span>';
+    return '<span class="chl ' + (cls || '') + '"><img src="' + esc(src) + '" onerror="this.parentNode.classList.add(\'off\');this.remove()" alt="">' + badge + '</span>';
   }
   function logo(src, name, cls, fb) {
     var ini = '<i>' + (fb || esc(initials(name))) + '</i>';
@@ -99,7 +117,7 @@ var U = (function () {
   }
 
   return {
-    $: $, $$: $$, esc: esc, pad: pad, time: time, dateLong: dateLong, dateShort: dateShort, ymd: ymd, dur: dur,
+    $: $, $$: $$, esc: esc, chLogo: chLogo, pad: pad, time: time, dateLong: dateLong, dateShort: dateShort, ymd: ymd, dur: dur,
     b64: b64, stripHtml: stripHtml, toast: toast, loading: loading, debounce: debounce, img: img, logo: logo, initials: initials, normalize: normalize
   };
 })();

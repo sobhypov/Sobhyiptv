@@ -14,7 +14,7 @@ var Cards = (function () {
   }
 
   function channel(ch) {
-    return '<div class="clogo">' + (ch.logo ? '<img src="' + U.esc(ch.logo) + '" onerror="this.remove()" alt="">' : '') + '<span>' + U.esc((ch.name || '').slice(0, 2)) + '</span></div>' +
+    return '<div class="clogo">' + U.chLogo(ch.logo, ch.name, 'big') + '</div>' +
       '<div class="cinfo"><div class="ctitle">' + U.esc(ch.name) + '</div><div class="cmeta">' + U.esc(ch.group || (ch.num ? 'قناة ' + ch.num : '')) + '</div></div><span class="cshine"></span>';
   }
 

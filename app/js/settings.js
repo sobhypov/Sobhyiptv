@@ -266,9 +266,10 @@ Screens.settings = {
     });
     var av = Player.hasAVPlay() ? 'متاح' : 'مش متاح هنا، هيستخدم HTML5';
     self.row(s6, 'مشغّل سامسونج AVPlay', av, function () { });
-    self.row(s6, 'خدمة التطبيق (للأخبار والماتشات)', Net.proxy ? 'شغالة' : 'مش شغالة', function () {
-      Net.init().then(function () { U.toast(Net.proxy ? 'الخدمة شغالة' : 'الخدمة مش شغالة. اقفل التطبيق وافتحه تاني من TizenBrew.'); });
+    self.row(s6, 'خدمة التطبيق (للأخبار والماتشات)', Net.proxy ? 'شغالة' : 'لسه بتبدأ…', function () {
+      Net.init().then(function () { U.toast(Net.proxy ? 'الخدمة شغالة' : 'الخدمة لسه مش شغالة. لو فضلت كده، اقفل التطبيق وافتحه تاني من TizenBrew.'); });
     });
+    self.row(s6, 'فحص التشغيل', 'بيجرّب كل حاجة ويقولك إيه اللي شغال', function () { App.go('diag'); }, 'btn');
 
     /* Reset */
     var s7 = self.section('عام');
@@ -277,7 +278,7 @@ Screens.settings = {
         Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
       });
     }, 'danger');
-    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.2 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
+    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.3 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
     s7.appendChild(about);
   },
 

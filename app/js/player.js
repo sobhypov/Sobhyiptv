@@ -10,7 +10,7 @@ var Player = (function () {
     open: false, item: null, list: null, index: 0, kind: 'live',
     engine: null, chain: [], attempt: 0, hls: null, mpegts: null,
     overlayTimer: null, watchdog: null, numBuf: '', numTimer: null, clockTimer: null, progTimer: null, saveTimer: null,
-    playing: false, epgToken: 0, onClose: null, resumeAt: 0, prev: null,
+    playing: false, epgToken: 0, onClose: null, resumeAt: 0, prev: null, token: 0, startedAt: 0, failing: false, log: [],
     sleepAt: 0, seekStep: 10, lastSeek: 0, subTimer: null, speed: 1,
     bar: null, panel: null, prompt: null
   };
@@ -46,9 +46,16 @@ var Player = (function () {
     el = U.$('#player'); video = U.$('#vid'); overlay = U.$('#pl-overlay'); spinner = U.$('#pl-spinner');
     errBox = U.$('#pl-error'); numBox = U.$('#pl-number'); barEl = U.$('#pl-actions'); panelEl = U.$('#pl-panel');
     promptEl = U.$('#pl-prompt'); subEl = U.$('#pl-subtext'); sleepEl = U.$('#pl-sleep');
-    video.addEventListener('playing', onPlaying);
+    video.addEventListener('playing', function () { if (state.engine && state.engine !== 'avplay') onPlaying(); });
     video.addEventListener('waiting', function () { busy(true); });
-    video.addEventListener('error', function () { fail('html5 error'); });
+    // Only a real error of the attempt that is running counts: some TVs fire an error late for the
+    // source that was just removed, which used to skip every remaining way of playing at once.
+    video.addEventListener('error', function () {
+      var step = state.chain[state.attempt];
+      if (state.engine !== 'native' || !step || video.getAttribute('src') !== step.url) return;
+      var e = video.error;
+      fail('native error ' + (e ? e.code : '?') + (e && e.message ? ' ' + e.message : ''));
+    });
     video.addEventListener('ended', function () { if (state.kind !== 'live') close(); });
   }
 
@@ -118,11 +125,20 @@ var Player = (function () {
     var isHls = /\.m3u8$/.test(path) || /\/hls\//.test(path);
     var isTs = /\.ts$/.test(path);
     var chain = [];
+    var pref = (Store.get('player') || {}).liveFormat;
+    if (state.kind === 'live' && state.item && state.item.streamId && (isTs || isHls)) {
+      // Xtream live: the TV's own player takes MPEG-TS and HLS straight from the server, so try
+      // both formats there first; the script players come last.
+      var ts = url.replace(/\.m3u8(\?|$)/i, '.ts$1'), hl = url.replace(/\.ts(\?|$)/i, '.m3u8$1');
+      var first = pref === 'm3u8' ? hl : ts, second = pref === 'm3u8' ? ts : hl;
+      if (hasAVPlay()) chain.push({ engine: 'avplay', url: first });
+      chain.push({ engine: 'native', url: first }, { engine: 'native', url: second });
+      if (hasAVPlay()) chain.push({ engine: 'avplay', url: second });
+      chain.push({ engine: 'hls', url: hl }, { engine: 'mpegts', url: ts });
+      return chain;
+    }
     if (hasAVPlay()) chain.push({ engine: 'avplay', url: url });
-    if (isTs && state.kind === 'live' && state.item && state.item.streamId) {
-      var hlsUrl = url.replace(/\.ts(\?|$)/i, '.m3u8$1');
-      chain.push({ engine: 'native', url: hlsUrl }, { engine: 'hls', url: hlsUrl }, { engine: 'mpegts', url: url });
-    } else if (isHls) {
+    if (isHls) {
       chain.push({ engine: 'native', url: url }, { engine: 'hls', url: url });
     } else if (isTs) {
       chain.push({ engine: 'mpegts', url: url }, { engine: 'native', url: url });
@@ -155,20 +171,36 @@ var Player = (function () {
     state.playing = false;
   }
 
+  function shortName(step) {
+    var ext = (/\.([a-z0-9]{2,4})(\?|$)/i.exec(step.url.split('?')[0]) || [])[1] || '';
+    return ({ avplay: 'AVPlay', native: 'مشغّل التليفزيون', hls: 'HLS', mpegts: 'TS' }[step.engine] || step.engine) + (ext ? ' ' + ext : '');
+  }
+
   function startAttempt() {
     teardown();
     var step = state.chain[state.attempt];
+    var tok = ++state.token;
     if (!step) {
       busy(false);
+      var tried = (state.log || []).map(function (x) { return U.esc(x.name + ': ' + x.why); }).join('<br>');
       errBox.innerHTML = 'مش قادر أشغّل ده دلوقتي.<br><span class="muted small">ممكن يكون السيرفر واقف أو الرابط اتغيّر. جرّب' +
-        (state.kind === 'live' ? ' قناة تانية بـ فوق/تحت، أو' : '') + ' غيّر «صيغة البث» من الإعدادات، أو اضغط رجوع.</span>';
+        (state.kind === 'live' ? ' قناة تانية بـ فوق/تحت، أو' : '') + ' اضغط رجوع وجرّب تاني بعد شوية.</span>' +
+        (tried ? '<div class="pl-tried">' + tried + '</div>' : '');
       errBox.classList.remove('hidden');
+      try { localStorage.setItem('sobhy_lastplay', JSON.stringify({ at: Date.now(), name: state.item && state.item.name, kind: state.kind, log: state.log })); } catch (e) { /* ignore */ }
       return;
     }
     busy(true);
     errBox.classList.add('hidden');
+    // Servers that allow one connection need a moment to drop the last attempt before the next one.
+    var wait = state.attempt > 0 ? (state.kind === 'live' ? 1200 : 600) : 0;
+    setTimeout(function () { if (tok === state.token && state.open) run(step, tok); }, wait);
+  }
+
+  function run(step, tok) {
     state.engine = step.engine;
-    state.watchdog = setTimeout(function () { if (!state.playing) fail('timeout'); }, step.engine === 'avplay' ? 25000 : 18000);
+    state.startedAt = Date.now();
+    state.watchdog = setTimeout(function () { if (tok === state.token && !state.playing) fail('مفيش رد خلال ' + (step.engine === 'avplay' ? 25 : 15) + ' ثانية'); }, step.engine === 'avplay' ? 25000 : 15000);
     try {
       if (step.engine === 'avplay') playAV(step.url);
       else if (step.engine === 'native') playNative(step.url);
@@ -177,14 +209,22 @@ var Player = (function () {
     } catch (e) { fail(e); }
   }
 
+  function failNow(reason) { fail(reason); }
   function fail(reason) {
-    if (!state.open) return;
-    console.log('[player] ' + state.engine + ' failed: ' + (reason && reason.message || reason));
+    if (!state.open || state.failing) return;
+    var step = state.chain[state.attempt];
+    var why = String(reason && reason.message || reason || '');
+    console.log('[player] ' + state.engine + ' failed: ' + why);
+    state.log = state.log || [];
+    if (step) state.log.push({ name: shortName(step), why: why.slice(0, 80) });
+    state.failing = true;
     state.attempt++;
-    startAttempt();
+    setTimeout(function () { state.failing = false; startAttempt(); }, 0);
   }
 
   function playAV(url) {
+    var tk = state.token;
+    var fail = function (r) { if (tk === state.token) failNow(r); };
     var av = avplay();
     el.classList.add('av');
     document.documentElement.classList.add('av-on');
@@ -214,10 +254,12 @@ var Player = (function () {
     if (/\.m3u8$/.test(path) && !video.canPlayType('application/vnd.apple.mpegurl') && !video.canPlayType('application/x-mpegURL')) return fail('no native hls');
     video.src = url;
     var p = video.play();
-    if (p && p.catch) p.catch(function () { });
+    if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotSupportedError') fail('native ' + e.name); });
   }
 
   function playHls(url) {
+    var tk = state.token;
+    var fail = function (r) { if (tk === state.token) failNow(r); };
     loadScript('vendor/hls.min.js').then(function () {
       if (!window.Hls || !window.Hls.isSupported()) return fail('hls.js unsupported');
       video.classList.remove('hidden');
@@ -231,6 +273,8 @@ var Player = (function () {
   }
 
   function playMpegts(url) {
+    var tk = state.token;
+    var fail = function (r) { if (tk === state.token) failNow(r); };
     loadScript('vendor/mpegts.js').then(function () {
       var m = window.mpegts;
       if (!m || !m.getFeatureList().mseLivePlayback) return fail('mpegts unsupported');
@@ -523,6 +567,7 @@ var Player = (function () {
     var url = item.catchup ? IPTV.catchupUrl(item.streamId, item.catchup.start, item.catchup.minutes) : (item.playUrl || IPTV.urlFor(item));
     state.chain = buildChain(url);
     state.attempt = 0;
+    state.log = [];
     if (state.kind === 'live') {
       Store.set('lastChannel', { key: item.key, name: item.name, logo: item.logo || '', url: item.url || '', src: item.src, streamId: item.streamId || null, num: item.num || null, group: item.group || '' });
       History.addChannel(item);

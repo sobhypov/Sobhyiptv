@@ -18,7 +18,7 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '1.4.0';
+var VERSION = '1.5.0';
 var PROXY_PORT = 8085;
 var SETUP_PORT = 8086;
 var ALLOWED_ORIGINS = ['http://127.0.0.1:8081', 'http://localhost:8081'];
@@ -385,6 +385,11 @@ var proxyServer = http.createServer(function (req, res) {
     case '/ads-share':
       if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
       return handleAdsShare(req, res);
+    case '/probe':
+      return handleProbe(req, res, q);
+    case '/diag-share':
+      if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+      return handleDiagShare(req, res);
     case '/setup-info':
       return sendJson(req, res, 200, { pin: state.pin, ips: lanIps(), port: SETUP_PORT });
     case '/setup-pending':
@@ -503,6 +508,8 @@ function remotePage() {
     '<div class="g g4">' + b('red', '', 'red') + b('green', '', 'green') + b('yellow', '', 'yellow') + b('blue', '', 'blue') + '</div>' +
     '<div class="g">' + b('matches', 'الماتشات') + b('radio', 'الراديو') + b('stop', 'إيقاف') + '</div>' +
     '<a href="/remote/ads" style="display:block;text-align:center;padding:14px;border-radius:16px;background:#2a2140;color:#ffd27a;text-decoration:none;font-size:18px;margin:6px 0 10px">إعلانات الشريط اللي تحت</a>' +
+    '<a href="/remote/keys" style="display:block;text-align:center;padding:14px;border-radius:16px;background:#1c2a3a;color:#9fd3ff;text-decoration:none;font-size:18px;margin:6px 0 10px">مفاتيح التقييمات (TMDB وOMDb)</a>' +
+    '<a href="/remote/diag" style="display:block;text-align:center;padding:14px;border-radius:16px;background:#1c2234;color:#cfe;text-decoration:none;font-size:18px;margin:6px 0 10px">نتيجة فحص التشغيل</a>' +
     '<p class="n">الموبايل لازم يكون على نفس الواي فاي بتاع التليفزيون، والتطبيق مفتوح.</p></div>' +
     '<script>function k(x){if(navigator.vibrate)navigator.vibrate(15);fetch("/remote/key",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"k="+encodeURIComponent(x)}).then(function(r){if(r.status===401)location.reload()})}' +
     'document.querySelectorAll("button[data-k]").forEach(function(b){b.addEventListener("click",function(){k(b.getAttribute("data-k"))})});' +
@@ -557,6 +564,71 @@ function handleRemote(req, res, parsed, send) {
     });
   }
   return false;
+}
+
+/* ---------- playback check ---------- */
+var diagState = null;
+function hostOf(u) { try { return urlLib.parse(u).hostname || ''; } catch (e) { return ''; } }
+/* Asks a stream address for its first bytes and reports the answer code, then hangs up. */
+function handleProbe(req, res, q) {
+  var target = q.url;
+  if (!isHttpUrl(target)) return sendJson(req, res, 400, { error: 'bad url' });
+  var answered = false;
+  request(target, 5, function (err, resp, finalUrl) {
+    if (answered) return;
+    answered = true;
+    if (err) return sendJson(req, res, 200, { status: 'error', error: String(err && (err.code || err.message) || err).slice(0, 80) });
+    var out = { status: resp.statusCode, type: String(resp.headers['content-type'] || '').slice(0, 60) };
+    if (hostOf(finalUrl) !== hostOf(target)) out.redirect = hostOf(finalUrl);
+    try { resp.destroy(); } catch (e) { /* ignore */ }
+    sendJson(req, res, 200, out);
+  });
+}
+function handleDiagShare(req, res) {
+  var data = '';
+  req.on('data', function (c) { data += c; if (data.length > 100000) { data = ''; req.destroy(); } });
+  req.on('end', function () {
+    try {
+      var j = JSON.parse(data || '{}');
+      diagState = { at: Number(j.at) || Date.now(), app: String(j.app || '').slice(0, 20), service: VERSION,
+        items: (Array.isArray(j.items) ? j.items : []).slice(0, 80).map(function (r) {
+          return r.section ? { section: String(r.section).slice(0, 120) } : { name: String(r.name || '').slice(0, 120), ok: !!r.ok, why: String(r.why || '').slice(0, 200) };
+        }) };
+    } catch (e) { /* ignore */ }
+    sendJson(req, res, 200, { ok: true });
+  });
+}
+function diagPage() {
+  var rows = diagState ? diagState.items.map(function (r) {
+    if (r.section) return '<h2>' + esc(r.section) + '</h2>';
+    return '<div class="r ' + (r.ok ? 'ok' : 'bad') + '"><b>' + (r.ok ? '✓' : '✗') + '</b> ' + esc(r.name) + '<div class="w">' + esc(r.why) + '</div></div>';
+  }).join('') : '<p class="n">لسه مفيش فحص. على التليفزيون: الإعدادات ← فحص التشغيل.</p>';
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SobhyIPTV فحص</title><style>' +
+    'body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#0b0d14;color:#eef}.w0{max-width:520px;margin:auto;padding:16px}a{color:#7cc4ff}h2{font-size:15px;color:#9fb3d9;margin:18px 0 6px}' +
+    '.r{background:#151a28;border-radius:12px;padding:10px 12px;margin:6px 0}.r.ok b{color:#6fcf97}.r.bad b{color:#ff7b7b}.w{font-size:13px;color:#a8b3cc;margin-top:4px;direction:auto}.n{color:#9fb3d9}</style></head><body><div class="w0">' +
+    '<p><a href="/remote">← الريموت</a></p><h1>نتيجة فحص التشغيل</h1>' + (diagState ? '<p class="n">' + esc(new Date(diagState.at).toString().slice(0, 24)) + ' · التطبيق ' + esc(diagState.app) + ' · الخدمة ' + esc(diagState.service) + '</p>' : '') +
+    rows + '</div></body></html>';
+}
+
+/* ---------- rating keys from the phone (typed on the phone, kept on the TV only) ---------- */
+function keysPage(msg) {
+  return page('<p><a href="/remote">← الريموت</a></p><h1>مفاتيح التقييمات</h1>' + (msg ? '<p class="ok">' + esc(msg) + '</p>' : '') +
+    '<p class="note">الزق المفتاح هنا بدل ما تكتبه بالريموت. بيتبعت للتليفزيون ويتحفظ عليه بس. سيب الخانة فاضية لو مش عايز تغيّرها.</p>' +
+    '<form method="post" action="/remote/keys"><label>مفتاح TMDB (API Key)</label><input name="tmdb" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">' +
+    '<label>مفتاح OMDb</label><input name="omdb" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr"><button type="submit">ابعت للتليفزيون</button></form>');
+}
+function handleKeysPhone(req, res, parsed, send) {
+  if (!cookieToken(req)) { res.writeHead(303, { Location: '/remote' }); return res.end(); }
+  if (req.method === 'GET') return send(200, keysPage(parsed.query && parsed.query.ok ? 'اتبعت للتليفزيون' : ''));
+  return readBody(req, function (f) {
+    var clean = function (k) { return String(k || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 300); };
+    var ev = { type: 'keys' }, any = false;
+    if (clean(f.tmdb)) { ev.tmdb = clean(f.tmdb); any = true; }
+    if (clean(f.omdb)) { ev.omdb = clean(f.omdb); any = true; }
+    if (any) pushRemote(ev);
+    res.writeHead(303, { Location: '/remote/keys?ok=1', 'Cache-Control': 'no-store' });
+    res.end();
+  });
 }
 
 /* ---------- ads (owner's ticker) ---------- */
@@ -637,6 +709,9 @@ var setupServer = http.createServer(function (req, res) {
     res.end(html);
   };
   if (parsed.pathname.indexOf('/remote/ads') === 0) return handleAdsPhone(req, res, parsed, send);
+  if (parsed.pathname === '/remote/keys') return handleKeysPhone(req, res, parsed, send);
+  if (parsed.pathname === '/remote/diag') { if (!cookieToken(req)) { res.writeHead(303, { Location: '/remote' }); return res.end(); } return send(200, diagPage()); }
+  if (parsed.pathname === '/diag.json') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(diagState || {})); }
   if (parsed.pathname.indexOf('/remote') === 0) { if (handleRemote(req, res, parsed, send) !== false) return; }
   if (req.method === 'GET' && parsed.pathname === '/') return send(200, formPage('', String((parsed.query && parsed.query.pin) || '').replace(/\D/g, '').slice(0, 6)));
   if (req.method === 'POST' && parsed.pathname === '/submit') {

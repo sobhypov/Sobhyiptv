@@ -9,7 +9,7 @@ function h(html) {
 
 function channelRow(ch) {
   var fav = Store.isFav(ch.key) ? '<span class="tag">★</span>' : '';
-  return '<span class="num">' + U.esc(ch.num || '') + '</span>' + U.img(ch.logo, 'lg') + '<span class="nm">' + U.esc(ch.name) + '</span>' + fav;
+  return '<span class="num">' + U.esc(ch.num || '') + '</span>' + U.chLogo(ch.logo, ch.name, 'lg') + '<span class="nm">' + U.esc(ch.name) + '</span>' + fav;
 }
 
 function simpleRow(it) {

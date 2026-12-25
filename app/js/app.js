@@ -176,7 +176,19 @@ var App = (function () {
       tickerAnim = box.animate([{ transform: 'translateX(' + (-w) + 'px)' }, { transform: 'translateX(' + track + 'px)' }],
         { duration: duration, iterations: Infinity, delay: -duration * track / (w + track) });
     }
+    tickerLast = { html: html, isAds: isAds, pos: '' };
   }
+
+  /* Some TVs stop an endless animation after the page has been covered (player, screen off).
+     Every 20 seconds, check that the text moved and start it again if it did not. */
+  var tickerLast = null;
+  setInterval(function () {
+    var box = U.$('#ticker-text'), bar = U.$('#ticker');
+    if (!box || !tickerLast || !bar.offsetParent || document.hidden) return;
+    var pos = getComputedStyle(box).transform;
+    if (tickerLast.pos && pos === tickerLast.pos) runTicker(tickerLast.html, tickerLast.isAds);
+    else if (tickerLast) tickerLast.pos = pos;
+  }, 20000);
 
   function newsTicker() {
     News.loadAll().then(function (items) {
@@ -233,6 +245,8 @@ var App = (function () {
       miniInfo();
       setInterval(ticker, 10 * 60 * 1000);
       Ads.shareWithPhone();
+      // When the service comes up later, start what needs it.
+      Net.onProxy(function () { PhoneRemote.start(); Ads.shareWithPhone(); if (curName === 'settings' && Screens.settings.build) { try { Screens.settings.build(); } catch (e) { /* ignore */ } } if (curName === 'account') api.go('account'); });
     });
   };
 
