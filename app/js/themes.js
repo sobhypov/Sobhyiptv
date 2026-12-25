@@ -12,7 +12,15 @@ var THEMES = [
   { id: 'stadium', name: 'ملعب', desc: 'الماتشات في الواجهة وألوان نيون', nav: 'side', card: 'poster', hero: 'matches',
     preview: ['#06140f', '#b6f23c', '#0f2a20'] },
   { id: 'calm', name: 'ليلي هادي', desc: 'ألوان دافية وحركة خفيفة للسهر', nav: 'side', card: 'poster', hero: 'split',
-    preview: ['#14110e', '#e0a84f', '#221d18'] }
+    preview: ['#14110e', '#e0a84f', '#221d18'] },
+  { id: 'neon', name: 'نيون', desc: 'أسود وفوشيا وسماوي بإضاءة متحركة', nav: 'top', card: 'wide', hero: 'card',
+    preview: ['#08060f', '#ff3dbe', '#00e5ff'] },
+  { id: 'royal', name: 'ملكي', desc: 'كحلي غامق ودهبي وصور على الشاشة كلها', nav: 'rail', card: 'poster', hero: 'full',
+    preview: ['#080c1c', '#e8be5c', '#16203a'] },
+  { id: 'ocean', name: 'محيط', desc: 'تركواز وأزرق هادي وكروت عريضة', nav: 'side', card: 'wide', hero: 'split',
+    preview: ['#04141e', '#40e0d0', '#0b2a3a'] },
+  { id: 'red', name: 'الأحمر', desc: 'أحمر وأبيض والماتشات في الواجهة', nav: 'top', card: 'poster', hero: 'matches',
+    preview: ['#120406', '#e6282e', '#ffffff'] }
 ];
 
 var FONTS = [

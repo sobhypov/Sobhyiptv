@@ -1,19 +1,72 @@
 /* Settings: account link, parental lock, themes, ratings, news feeds, leagues, free lists, player. */
 Screens.settings = {
   title: 'الإعدادات', icon: 'gear',
-  mount: function (root) {
+  /* Six groups, each a tab on the side, so anything is two presses away. */
+  GROUPS: [
+    { id: 'account', name: 'الحساب والاشتراك', icon: 'user', re: /^(الحساب|القنوات المجانية|ريموت الموبايل)/ },
+    { id: 'look', name: 'الشكل', icon: 'tv', re: /^(الثيم|الشريط اللي تحت|شريط «تابعنا»)/ },
+    { id: 'ball', name: 'الكورة', icon: 'ball', re: /^(الدوريات|تنبيهات الماتشات)/ },
+    { id: 'family', name: 'العيلة', icon: 'people', re: /^(وضع الأطفال|قفل الكبار)/ },
+    { id: 'content', name: 'المحتوى', icon: 'news', re: /^(مصادر الأخبار|الصلاة والطقس|التقييمات أونلاين)/ },
+    { id: 'play', name: 'التشغيل والمساعدة', icon: 'play', re: /^(المشغّل|عام)/ }
+  ],
+
+  mount: function (root, params) {
     var self = this;
     root.innerHTML = '';
-    var outer = h('<div class="settings"><div class="settings-inner"></div></div>');
-    root.appendChild(outer);
+    var wrap = h('<div class="set-wrap"><div class="set-tabs"></div><div class="settings"><div class="settings-inner"></div></div></div>');
+    root.appendChild(wrap);
+    var outer = U.$('.settings', wrap);
     var inner = U.$('.settings-inner', outer);
     Nav.scroller(outer, inner);
+    self.outer = outer;
     self.inner = inner;
+    self.group = (params && params.group) || self.group || 'account';
+    var tabs = U.$('.set-tabs', wrap);
+    self.tabs = {};
+    self.GROUPS.forEach(function (g) {
+      var t = h('<div class="set-tab" data-g="' + g.id + '">' + ICONS.icon(g.icon) + '<span>' + U.esc(g.name) + '</span></div>');
+      // Moving onto a tab shows its group at once, like the side menu.
+      Nav.make(t, function () { var f = self.firstRow(); if (f) Nav.focus(f); }, function () { self.show(g.id); });
+      tabs.appendChild(t);
+      self.tabs[g.id] = t;
+    });
     self.build();
+    setTimeout(function () { Nav.focus(self.tabs[self.group]); }, 0);
   },
+
+  // From a tab, the arrow toward the page goes to the group's first row (Arabic: the page is on the left).
+  key: function (e) {
+    var c = Nav.current();
+    if (e.keyCode === KEY.LEFT && c && c.classList.contains('set-tab')) { var f = this.firstRow(); if (f) { Nav.focus(f); return true; } }
+    return false;
+  },
+
+  back: function () {
+    var c = Nav.current();
+    if (c && this.inner && this.inner.contains(c)) { Nav.focus(this.tabs[this.group]); return true; }
+    return false;
+  },
+
+  groupOf: function (title) {
+    for (var i = 0; i < this.GROUPS.length; i++) if (this.GROUPS[i].re.test(title)) return this.GROUPS[i].id;
+    return 'play';
+  },
+
+  show: function (id) {
+    var self = this;
+    self.group = id;
+    Object.keys(self.tabs).forEach(function (k) { self.tabs[k].classList.toggle('on', k === id); });
+    U.$$('[data-g]', self.inner).forEach(function (el) { el.classList.toggle('hidden', el.getAttribute('data-g') !== id); });
+    var first = U.$('[data-g="' + id + '"]', self.inner);
+    if (first && self.outer._scrollTo) self.outer._scrollTo(first.querySelector('h3') || first);
+  },
+
+  firstRow: function () { return U.$$('[data-g="' + this.group + '"] .focusable', this.inner)[0]; },
 
   section: function (title) {
     var s = h('<div class="sec"><h3>' + U.esc(title) + '</h3></div>');
+    s.setAttribute('data-g', this.groupOf(title));
     this.inner.appendChild(s);
     return s;
   },
@@ -28,7 +81,8 @@ Screens.settings = {
   build: function () {
     var self = this;
     self.inner.innerHTML = '';
-    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.6.0 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
+    var keepFocus = Nav.current() && self.inner.contains(Nav.current()) ? Nav.current().textContent : null;
+    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.7.0 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -296,8 +350,14 @@ Screens.settings = {
         Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
       });
     }, 'danger');
-    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.6 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
+    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.7 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
     s7.appendChild(about);
+    self.show(self.group);
+    // A change rebuilds the page: stay on the same row.
+    if (keepFocus) {
+      var again = U.$$('[data-g="' + self.group + '"] .focusable', self.inner).filter(function (el) { return el.textContent === keepFocus; })[0];
+      Nav.focus(again || self.firstRow() || self.tabs[self.group]);
+    }
   },
 
   editFeed: function (i) {

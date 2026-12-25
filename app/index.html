@@ -329,6 +329,16 @@ html[data-card="wide"] .vgrid .card-media { height: 200px; }
 
 /* Settings */
 .settings { height: 100%; overflow: hidden; position: relative; }
+/* Settings tabs */
+.set-wrap { display: flex; height: 100%; gap: 18px; }
+.set-wrap .settings { flex: 1; min-width: 0; }
+.set-tabs { flex: none; width: 330px; display: flex; flex-direction: column; gap: 8px; padding: 14px 8px; border-inline-end: 1px solid var(--line); }
+.set-tab { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 16px; font-size: 24px; font-weight: 700; color: var(--t2, #c9ced8); transition: background .2s, color .2s, transform .2s; }
+.set-tab svg { width: 28px; height: 28px; flex: none; opacity: .85; }
+.set-tab.on { color: var(--ac); background: rgba(var(--ac-rgb), .12); }
+.set-tab.focused { color: #0b0d12; background: var(--ac); transform: scale(1.03); box-shadow: 0 6px 24px rgba(var(--ac-rgb), .35); }
+.set-tab.focused svg { opacity: 1; }
+html.reduce-motion .set-tab { transition: none; }
 .settings-inner { position: absolute; left: 0; right: 0; top: 0; transition: transform calc(.3s * var(--speed)) var(--ease); padding: 10px 22px 60px; }
 .sec { margin-bottom: 30px; }
 .sec h3 { font-size: 24px; color: var(--t3); font-weight: 700; margin: 0 8px 12px; }
@@ -433,7 +443,7 @@ html.av-on, html.av-on body, #player.av { background: transparent !important; }
 #pl-transport .pt-main .i-play { display: none; }
 #player.paused #pl-transport .pt-main .i-play { display: block; }
 #player.paused #pl-transport .pt-main .i-pause { display: none; }
-#pl-transport .pt-b.hit { transform: scale(1.14); background: rgba(255,255,255,.38); }
+#pl-transport .pt-b.hit { transform: scale(1.14); background: rgba(var(--ac-rgb), .55); }
 html.reduce-motion #pl-transport .pt-b { transition: none; }
 .card .cprog { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; direction: ltr; z-index: 2; }
 .card .cprog i { display: block; height: 100%; background: var(--ac); }
@@ -577,6 +587,69 @@ html.theme-calm .cshine { display: none; }
 html.theme-calm .hero-split { background: var(--s1); }
 html.theme-calm .h-tag { background: rgba(224,168,79,.18); color: var(--ac); }
 html.theme-calm img { filter: saturate(.85) brightness(.95); }
+
+/* ============ Theme: Neon ============ */
+html.theme-neon { --font: "Lw Readex"; --bg-rgb: 8, 6, 15; --ac-rgb: 255, 61, 190; --ac2-rgb: 0, 229, 255; --s1: rgba(255,255,255,.05); --s2: rgba(255,255,255,.09); --line: rgba(0,229,255,.16);
+  --r: 16px; --r-card: 14px; --r-lg: 22px; --hero-title: 68px; --title-w: 800; --btn-bg: rgb(255,61,190); --btn-fg: #12010b; }
+html.theme-neon #aurora { display: block; background: radial-gradient(1400px 900px at 50% 120%, #1a0630, #08060f); }
+html.theme-neon #aurora i:nth-child(1) { right: -300px; top: -500px; background: radial-gradient(circle, rgba(255,61,190,.30), transparent 62%); animation: drift1 calc(34s * var(--speed)) ease-in-out infinite alternate; }
+html.theme-neon #aurora i:nth-child(2) { left: -400px; top: -200px; background: radial-gradient(circle, rgba(0,229,255,.26), transparent 62%); animation: drift2 calc(40s * var(--speed)) ease-in-out infinite alternate; }
+html.theme-neon #aurora i:nth-child(3) { left: 30%; bottom: -800px; background: radial-gradient(circle, rgba(140,60,255,.22), transparent 60%); animation: drift3 calc(46s * var(--speed)) ease-in-out infinite alternate; }
+html.theme-neon.has-stage #stage { opacity: .5; }
+html.theme-neon #ticker { background: rgba(0,0,0,.45); border-top: 1px solid rgba(0,229,255,.35); box-shadow: 0 -6px 30px rgba(0,229,255,.12); }
+html.theme-neon .ticker-label { color: rgb(0,229,255); text-shadow: 0 0 12px rgba(0,229,255,.7); }
+html.theme-neon .hero-card { border: 1px solid rgba(255,61,190,.35); box-shadow: 0 40px 100px rgba(0,0,0,.6), 0 0 60px rgba(255,61,190,.15); }
+html.theme-neon .h-tag { background: rgba(0,229,255,.16); color: rgb(0,229,255); }
+html.theme-neon .card { border: 1px solid rgba(0,229,255,.14); }
+html.theme-neon .card.focused, html.theme-neon .card.focused-card { transform: scale(1.07) translate3d(0, -6px, 0); box-shadow: 0 0 0 3px rgb(255,61,190), 0 0 40px rgba(255,61,190,.55), 0 26px 50px rgba(0,0,0,.6); }
+html.theme-neon .hbtn { border-radius: 14px; }
+html.theme-neon .hbtn.focused { box-shadow: 0 0 30px rgba(255,61,190,.6); }
+html.theme-neon .rail-h { text-shadow: 0 0 18px rgba(255,61,190,.35); }
+html.theme-neon .vlist, html.theme-neon .panel, html.theme-neon .row, html.theme-neon .field, html.theme-neon .toggle, html.theme-neon .tab { border-color: var(--line); }
+
+/* ============ Theme: Royal ============ */
+html.theme-royal { --font: "Lw Cairo"; --bg-rgb: 8, 12, 28; --ac-rgb: 232, 190, 92; --ac2-rgb: 160, 120, 255; --s1: rgba(232,190,92,.05); --s2: rgba(255,255,255,.07); --line: rgba(232,190,92,.16);
+  --t2: #c4c0b3; --t3: #8a8676; --r: 12px; --r-card: 10px; --r-lg: 0; --hero-title: 78px; --title-w: 900; --btn-bg: linear-gradient(135deg, #f5d98b, #c99a3c); --btn-fg: #1b1404; }
+html.theme-royal body { background: radial-gradient(1600px 900px at 15% -20%, rgba(232,190,92,.10), transparent 60%), radial-gradient(1200px 700px at 100% 120%, rgba(160,120,255,.08), transparent 60%), var(--bg); }
+html.theme-royal #topbar { background: linear-gradient(180deg, rgba(8,12,28,.85), transparent); }
+html.theme-royal #ticker { background: rgba(8,12,28,.8); border-top: 1px solid rgba(232,190,92,.35); }
+html.theme-royal .h-tag { background: transparent; color: var(--ac); padding: 0; font-size: 24px; letter-spacing: 2px; border-bottom: 2px solid rgba(232,190,92,.6); }
+html.theme-royal .card { border: 1px solid rgba(232,190,92,.14); }
+html.theme-royal .card.focused, html.theme-royal .card.focused-card { transform: scale(1.08); box-shadow: 0 0 0 3px rgb(232,190,92), 0 24px 50px rgba(0,0,0,.75), 0 0 36px rgba(232,190,92,.3); }
+html.theme-royal .rail-h { font-size: 30px; color: #f3e2b2; }
+html.theme-royal .hbtn.focused { box-shadow: 0 0 0 3px rgba(232,190,92,.6), 0 14px 34px rgba(0,0,0,.6); }
+html.theme-royal .vlist, html.theme-royal .panel, html.theme-royal .row, html.theme-royal .field, html.theme-royal .toggle, html.theme-royal .tab { border-color: var(--line); }
+
+/* ============ Theme: Ocean ============ */
+html.theme-ocean { --font: "Lw Tajawal"; --bg-rgb: 4, 20, 30; --ac-rgb: 64, 224, 208; --ac2-rgb: 80, 160, 255; --s1: rgba(64,224,208,.05); --s2: rgba(255,255,255,.07); --line: rgba(64,224,208,.14);
+  --t1: #e6f6f7; --t2: #a6c3c8; --t3: #6c8b92; --r: 24px; --r-card: 20px; --r-lg: 32px; --hero-title: 62px; --title-w: 800; --btn-bg: rgb(64,224,208); --btn-fg: #032025; --speed: 1.2; }
+html.theme-ocean body { background: radial-gradient(1500px 900px at 85% -10%, rgba(64,224,208,.12), transparent 60%), radial-gradient(1400px 800px at 0% 120%, rgba(80,160,255,.14), transparent 60%), var(--bg); }
+html.theme-ocean.has-stage #stage { opacity: .5; }
+html.theme-ocean #ticker { background: rgba(4,20,30,.75); border-top: 1px solid rgba(64,224,208,.25); }
+html.theme-ocean .hero-split { background: linear-gradient(135deg, rgba(64,224,208,.08), rgba(80,160,255,.06)); }
+html.theme-ocean .h-tag { background: rgba(64,224,208,.16); color: var(--ac); }
+html.theme-ocean .card { border: 1px solid rgba(64,224,208,.10); }
+html.theme-ocean .card.focused, html.theme-ocean .card.focused-card { transform: translate3d(0, -8px, 0) scale(1.05); box-shadow: 0 22px 44px rgba(0,0,0,.5), 0 0 0 3px rgba(64,224,208,.85), 0 0 30px rgba(64,224,208,.25); }
+html.theme-ocean .hbtn { border-radius: 30px; }
+html.theme-ocean .vlist, html.theme-ocean .panel, html.theme-ocean .row, html.theme-ocean .field, html.theme-ocean .toggle, html.theme-ocean .tab { border-color: var(--line); }
+
+/* ============ Theme: Red (red and white, matches first) ============ */
+html.theme-red { --font: "Lw Cairo"; --bg-rgb: 18, 4, 6; --ac-rgb: 230, 40, 46; --ac2-rgb: 255, 255, 255; --s1: rgba(255,255,255,.05); --s2: rgba(255,255,255,.08); --line: rgba(255,255,255,.12);
+  --t2: #d3c3c4; --t3: #977f81; --r: 10px; --r-card: 8px; --r-lg: 12px; --hero-title: 70px; --title-w: 900; --btn-bg: #fff; --btn-fg: #8f0d12; }
+html.theme-red body { background: radial-gradient(1600px 900px at 80% -20%, rgba(230,40,46,.28), transparent 60%), repeating-linear-gradient(120deg, rgba(255,255,255,.018) 0 60px, transparent 60px 120px), var(--bg); }
+html.theme-red #topbar { background: linear-gradient(180deg, rgba(120,8,12,.55), transparent); }
+html.theme-red #ticker { background: linear-gradient(90deg, rgba(150,10,16,.7), rgba(18,4,6,.85)); border-top: 2px solid #fff; }
+html.theme-red .ticker-label { background: #fff; color: #a10f15; }
+html.theme-red .hero-card { border: 1px solid rgba(255,255,255,.16); background: linear-gradient(135deg, rgba(230,40,46,.22), rgba(0,0,0,.25) 60%); }
+html.theme-red .hero-card .hm-scrim { background: linear-gradient(270deg, rgba(var(--bg-rgb), .9), rgba(var(--bg-rgb), .3)); }
+html.theme-red .h-tag { background: var(--ac); color: #fff; border-radius: 4px; }
+html.theme-red .hm-score, html.theme-red .hm-time { color: #fff; text-shadow: 0 0 40px rgba(230,40,46,.8); }
+html.theme-red .card.focused, html.theme-red .card.focused-card { transform: scale(1.07); box-shadow: 0 0 0 3px #fff, 0 0 34px rgba(230,40,46,.6), 0 20px 40px rgba(0,0,0,.7); }
+html.theme-red .card-match { background: linear-gradient(160deg, rgba(230,40,46,.18), rgba(255,255,255,.03)); border-top: 3px solid var(--ac); }
+html.theme-red .rail-h::before { content: ""; width: 8px; height: 28px; background: var(--ac); display: inline-block; margin-inline-end: 10px; border-radius: 2px; box-shadow: 4px 0 0 #fff; }
+html.theme-red .set-tab.focused, html.theme-red .cat-new { color: #fff; }
+html.theme-red #ticker.ads .ticker-label { color: #fff; }
+html.theme-red .vlist, html.theme-red .panel, html.theme-red .row, html.theme-red .field, html.theme-red .toggle, html.theme-red .tab { border-color: var(--line); }
 
 /* ============ Reduced motion ============ */
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .08s !important; }
@@ -980,45 +1053,45 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="toast" class="hidden"></div>
   <div id="screen-off" class="hidden"></div>
 
-  <script src="vendor/qrcode.js?v=2.6.0"></script>
-  <script src="js/util.js?v=2.6.0"></script>
-  <script src="js/logos.js?v=2.6.0"></script>
-  <script src="js/audioroute.js?v=2.6.0"></script>
-  <script src="js/fuzzy.js?v=2.6.0"></script>
-  <script src="js/icons.js?v=2.6.0"></script>
-  <script src="js/themes.js?v=2.6.0"></script>
-  <script src="js/store.js?v=2.6.0"></script>
-  <script src="js/net.js?v=2.6.0"></script>
-  <script src="js/nav.js?v=2.6.0"></script>
-  <script src="js/vlist.js?v=2.6.0"></script>
-  <script src="js/iptv.js?v=2.6.0"></script>
-  <script src="js/history.js?v=2.6.0"></script>
-  <script src="js/parental.js?v=2.6.0"></script>
-  <script src="js/player.js?v=2.6.0"></script>
-  <script src="js/matches.js?v=2.6.0"></script>
-  <script src="js/news.js?v=2.6.0"></script>
-  <script src="js/ratings.js?v=2.6.0"></script>
-  <script src="js/catalog.js?v=2.6.0"></script>
-  <script src="js/daily.js?v=2.6.0"></script>
-  <script src="js/follow.js?v=2.6.0"></script>
-  <script src="js/promo.js?v=2.6.0"></script>
-  <script src="js/ads.js?v=2.6.0"></script>
-  <script src="js/hero.js?v=2.6.0"></script>
-  <script src="js/rails.js?v=2.6.0"></script>
-  <script src="js/screens.js?v=2.6.0"></script>
-  <script src="js/home.js?v=2.6.0"></script>
-  <script src="js/media.js?v=2.6.0"></script>
-  <script src="js/radio.js?v=2.6.0"></script>
-  <script src="js/details.js?v=2.6.0"></script>
-  <script src="js/search.js?v=2.6.0"></script>
-  <script src="js/tables.js?v=2.6.0"></script>
-  <script src="js/library.js?v=2.6.0"></script>
-  <script src="js/person.js?v=2.6.0"></script>
-  <script src="js/kids.js?v=2.6.0"></script>
-  <script src="js/remote.js?v=2.6.0"></script>
-  <script src="js/diag.js?v=2.6.0"></script>
-  <script src="js/settings.js?v=2.6.0"></script>
-  <script src="js/account.js?v=2.6.0"></script>
-  <script src="js/app.js?v=2.6.0"></script>
+  <script src="vendor/qrcode.js?v=2.7.0"></script>
+  <script src="js/util.js?v=2.7.0"></script>
+  <script src="js/logos.js?v=2.7.0"></script>
+  <script src="js/audioroute.js?v=2.7.0"></script>
+  <script src="js/fuzzy.js?v=2.7.0"></script>
+  <script src="js/icons.js?v=2.7.0"></script>
+  <script src="js/themes.js?v=2.7.0"></script>
+  <script src="js/store.js?v=2.7.0"></script>
+  <script src="js/net.js?v=2.7.0"></script>
+  <script src="js/nav.js?v=2.7.0"></script>
+  <script src="js/vlist.js?v=2.7.0"></script>
+  <script src="js/iptv.js?v=2.7.0"></script>
+  <script src="js/history.js?v=2.7.0"></script>
+  <script src="js/parental.js?v=2.7.0"></script>
+  <script src="js/player.js?v=2.7.0"></script>
+  <script src="js/matches.js?v=2.7.0"></script>
+  <script src="js/news.js?v=2.7.0"></script>
+  <script src="js/ratings.js?v=2.7.0"></script>
+  <script src="js/catalog.js?v=2.7.0"></script>
+  <script src="js/daily.js?v=2.7.0"></script>
+  <script src="js/follow.js?v=2.7.0"></script>
+  <script src="js/promo.js?v=2.7.0"></script>
+  <script src="js/ads.js?v=2.7.0"></script>
+  <script src="js/hero.js?v=2.7.0"></script>
+  <script src="js/rails.js?v=2.7.0"></script>
+  <script src="js/screens.js?v=2.7.0"></script>
+  <script src="js/home.js?v=2.7.0"></script>
+  <script src="js/media.js?v=2.7.0"></script>
+  <script src="js/radio.js?v=2.7.0"></script>
+  <script src="js/details.js?v=2.7.0"></script>
+  <script src="js/search.js?v=2.7.0"></script>
+  <script src="js/tables.js?v=2.7.0"></script>
+  <script src="js/library.js?v=2.7.0"></script>
+  <script src="js/person.js?v=2.7.0"></script>
+  <script src="js/kids.js?v=2.7.0"></script>
+  <script src="js/remote.js?v=2.7.0"></script>
+  <script src="js/diag.js?v=2.7.0"></script>
+  <script src="js/settings.js?v=2.7.0"></script>
+  <script src="js/account.js?v=2.7.0"></script>
+  <script src="js/app.js?v=2.7.0"></script>
 </body>
 </html>
