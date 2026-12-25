@@ -9,7 +9,7 @@ Screens.search = {
     var inner = U.$('.home-inner', outer);
     Nav.scroller(outer, inner);
     var head = h('<div class="sr-head"><div class="sr-box focusable" data-autofocus><span class="sr-ic">' + ICONS.icon('search') + '</span><input placeholder="اكتب اسم قناة أو فيلم أو مسلسل… حتى جزء من الكلمة"><span class="sr-count"></span></div>' +
-      '<div class="sr-hint">' + U.esc(params.hint || 'البحث بيلاقي أي جزء من الاسم، ومش بيفرق بين أ وا وإ أو ة وه، وبيستحمل غلطة صغيرة في الكتابة. تقدر تكتب من موبايلك كمان.') + '</div></div>');
+      '<div class="sr-hint">' + U.esc(params.hint || 'البحث بيلاقي أي جزء من الاسم، ومش بيفرق بين أ وا وإ أو ة وه، وبيستحمل غلطة صغيرة في الكتابة.') + '</div></div>');
     inner.appendChild(head);
     var box = U.$('.sr-box', head), input = U.$('input', head);
     input.tabIndex = -1;

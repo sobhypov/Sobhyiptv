@@ -19,7 +19,7 @@ function simpleRow(it) {
 function noSubPanel(root, text) {
   root.innerHTML = '';
   var box = h('<div class="panel" style="max-width:1100px;margin:60px auto;text-align:center"><h2>' + U.esc(text) + '</h2>' +
-    '<p class="muted" style="line-height:1.8;margin-bottom:26px">تقدر تكتب بيانات اشتراكك (Xtream أو رابط M3U) من الإعدادات، أو من موبايلك على نفس الواي فاي.</p></div>');
+    '<p class="muted" style="line-height:1.8;margin-bottom:26px">تقدر تكتب بيانات اشتراكك (Xtream أو رابط M3U) من الإعدادات.</p></div>');
   var btn = h('<div class="row btn" data-autofocus>ضيف اشتراكك</div>');
   Nav.make(btn, function () { App.go('account'); });
   box.appendChild(btn);

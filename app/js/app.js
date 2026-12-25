@@ -115,6 +115,9 @@ var App = (function () {
   }
 
   function exitApp() {
+    if (window.__SOBHY_STORE) {
+      try { tizen.application.getCurrentApplication().exit(); return; } catch (e) { /* browser test */ }
+    }
     try { history.back(); } catch (e) { /* ignore */ }
     setTimeout(function () {
       try { tizen.application.getCurrentApplication().exit(); } catch (e) { /* ignore */ }
@@ -203,6 +206,11 @@ var App = (function () {
         return '<span style="margin:0 34px">' + U.esc(n.title) + ' <span class="muted small">(' + U.esc(n.source) + ')</span></span><span class="tdot"></span>';
       }).join(''), false);
     }, function () {
+      if (window.__SOBHY_STORE) {
+        runTicker('استخدم الأسهم للتنقل، وOK للاختيار، وزر الرجوع للعودة.', false);
+        U.$('.ticker-label', U.$('#ticker')).textContent = 'دليل الاستخدام';
+        return;
+      }
       runTicker('تعذّر تحميل الأخبار دلوقتي. هحاول تاني بعد شوية.', false);
     });
   }
@@ -257,7 +265,6 @@ var App = (function () {
     registerKeys();
     Theme.apply();
     Kids.apply();
-    U.$('.brand .logo').innerHTML = ICONS.icon('tv');
     Player.init();
     buildSidebar();
     clock();
@@ -279,7 +286,7 @@ var App = (function () {
       ticker();
       Follow.start();
       Promo.start();
-      PhoneRemote.start();
+      if (!window.__SOBHY_STORE) PhoneRemote.start();
       miniInfo();
       setInterval(ticker, 10 * 60 * 1000);
       Ads.shareWithPhone();

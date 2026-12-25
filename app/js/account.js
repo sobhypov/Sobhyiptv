@@ -41,9 +41,9 @@ Screens.account = {
       return f;
     }
     if (d.type === 'm3u') {
-      add('url', 'رابط M3U', 'link', 'url', 'http://example.com/get.php?username=...&type=m3u_plus');
+      add('url', 'رابط M3U', 'link', 'url', 'https://example.com/get.php?username=...&type=m3u_plus');
     } else {
-      add('server', 'رابط السيرفر', 'link', 'url', 'http://example.com:8080');
+      add('server', 'رابط السيرفر', 'link', 'url', 'https://example.com');
       var row = h('<div class="if-row"></div>');
       card.appendChild(row);
       row.appendChild(add('username', 'اسم المستخدم', 'user', 'text').el);
@@ -81,14 +81,18 @@ Screens.account = {
     self.showStatus();
 
     /* Phone setup with QR */
-    var qr = h('<div class="panel acc-qr"><div class="aq-title">' + ICONS.icon('phone') + ' أسهل من موبايلك</div>' +
-      '<div class="aq-body"><div class="aq-code"></div><ol class="aq-steps"><li>وصّل الموبايل على نفس الواي فاي</li><li>صوّر الكود بالكاميرا</li><li>اكتب بياناتك واضغط «ابعت»</li></ol></div>' +
-      '<div class="aq-foot"><span class="aq-url">…</span><span class="aq-pin"></span></div></div>');
-    side.appendChild(qr);
-    Nav.make(qr, function () { self.refreshQr(); });
-    qr.classList.add('no-scale');
-    self.qr = qr;
-    self.refreshQr();
+    if (window.__SOBHY_STORE) {
+      side.appendChild(h('<div class="panel"><h2>اتصال مباشر</h2><p>أدخل بيانات المصدر المصرح لك باستخدامه من لوحة مفاتيح التلفزيون. استخدم رابط HTTPS من مزوّدك. بعض الخوادم لا تسمح بالاتصال المباشر.</p></div>'));
+    } else {
+      var qr = h('<div class="panel acc-qr"><div class="aq-title">' + ICONS.icon('phone') + ' أسهل من موبايلك</div>' +
+        '<div class="aq-body"><div class="aq-code"></div><ol class="aq-steps"><li>وصّل الموبايل على نفس الواي فاي</li><li>صوّر الكود بالكاميرا</li><li>اكتب بياناتك واضغط «ابعت»</li></ol></div>' +
+        '<div class="aq-foot"><span class="aq-url">…</span><span class="aq-pin"></span></div></div>');
+      side.appendChild(qr);
+      Nav.make(qr, function () { self.refreshQr(); });
+      qr.classList.add('no-scale');
+      self.qr = qr;
+      self.refreshQr();
+    }
 
     /* Saved subscriptions */
     var profiles = Store.get('profiles') || [];
@@ -111,6 +115,7 @@ Screens.account = {
     }
 
     setTimeout(function () {
+      if (!root.contains(wrap) || !U.$('#modal').classList.contains('hidden')) return;
       var f = focusSel && U.$(focusSel, root);
       Nav.focus(f || U.$('.ifield', root));
     }, 0);
@@ -146,6 +151,7 @@ Screens.account = {
       if (!d.server || !d.username || !d.password) return U.toast('اكتب السيرفر واسم المستخدم والباسورد');
       sub.server = d.server; sub.username = d.username; sub.password = d.password;
     }
+    if (window.__SOBHY_STORE && sub.server && !/^https?:\/\//i.test(sub.server)) sub.server = 'https://' + sub.server;
     Store.set('sub', sub);
     IPTV.reset();
     U.loading(true, 'بتصل بالسيرفر…');

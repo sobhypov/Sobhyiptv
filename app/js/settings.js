@@ -83,7 +83,9 @@ Screens.settings = {
     self.inner.innerHTML = '';
     var version = TVUpdate.version();
     var keepFocus = Nav.current() && self.inner.contains(Nav.current()) ? Nav.current().textContent : null;
-    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة ' + U.esc(version) + ' · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
+    var connection = window.__SOBHY_STORE ? 'تطبيق سامسونج مستقل · اتصال مباشر' :
+      'الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه');
+    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة ' + U.esc(version) + ' · ' + U.esc(connection) + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -213,13 +215,13 @@ Screens.settings = {
       this.querySelector('.val').textContent = modeNames[c.mode];
       if (c.mode === 'ads' && !Ads.local().length) U.toast('لسه مفيش إعلانات، ضيفها من «لوحة الإعلانات». لحد ما تضيف هيفضل يعرض الأخبار.');
     });
-    self.row(sAd, 'لوحة الإعلانات', 'إضافة وتعديل ونشر (بالرمز)', function () { AdsAdmin.open(function () { self.build(); }); });
+    if (!window.__SOBHY_STORE) self.row(sAd, 'لوحة الإعلانات', 'إضافة وتعديل ونشر (بالرمز)', function () { AdsAdmin.open(function () { self.build(); }); });
     var spNames = { slow: 'بطيء', normal: 'عادي', fast: 'سريع' }, spOrder = ['slow', 'normal', 'fast'];
     self.row(sAd, 'سرعة الإعلانات', spNames[ac.speed], function () {
       var c = Ads.cfg(); c.speed = spOrder[(spOrder.indexOf(c.speed) + 1) % 3]; Ads.saveCfg(c); App.refreshTicker();
       this.querySelector('.val').textContent = spNames[c.speed];
     });
-    sAd.appendChild(h('<div class="hint" style="padding:0 10px 6px">تقدر تعمل كل ده من موبايلك كمان: الإعدادات ← ريموت الموبايل ← «إعلانات الشريط اللي تحت». الإعلانات بتوصل لكل اللي مشغّلين التطبيق لما تنشرها في ملف ads.json على GitHub.</div>'));
+    if (!window.__SOBHY_STORE) sAd.appendChild(h('<div class="hint" style="padding:0 10px 6px">تقدر تعمل كل ده من موبايلك كمان: الإعدادات ← ريموت الموبايل ← «إعلانات الشريط اللي تحت». الإعلانات بتوصل لكل اللي مشغّلين التطبيق لما تنشرها في ملف ads.json على GitHub.</div>'));
 
     /* Follow-us banner */
     var pc = Promo.cfg();
@@ -294,8 +296,7 @@ Screens.settings = {
     });
 
     /* Phone remote */
-    var sRm = self.section('ريموت الموبايل');
-    PhoneRemote.panel(sRm);
+    if (!window.__SOBHY_STORE) PhoneRemote.panel(self.section('ريموت الموبايل'));
 
     /* Ratings */
     var sR = self.section('التقييمات أونلاين');
@@ -340,14 +341,19 @@ Screens.settings = {
     });
     var av = Player.hasAVPlay() ? 'متاح' : 'مش متاح هنا، هيستخدم HTML5';
     self.row(s6, 'مشغّل سامسونج AVPlay', av, function () { });
-    self.row(s6, 'خدمة التطبيق (للأخبار والماتشات)', Net.proxy ? 'شغالة' : 'لسه بتبدأ…', function () {
+    if (!window.__SOBHY_STORE) self.row(s6, 'خدمة التطبيق (للأخبار والماتشات)', Net.proxy ? 'شغالة' : 'لسه بتبدأ…', function () {
       Net.init().then(function () { U.toast(Net.proxy ? 'الخدمة شغالة' : 'الخدمة لسه مش شغالة. لو فضلت كده، اقفل التطبيق وافتحه تاني من TizenBrew.'); });
     });
     self.row(s6, 'فحص التشغيل', 'بيجرّب كل حاجة ويقولك إيه اللي شغال', function () { App.go('diag'); }, 'btn');
 
     /* Reset */
     var s7 = self.section('عام');
-    self.row(s7, 'فحص تحديث التطبيق', version, TVUpdate.check, 'btn');
+    if (window.__SOBHY_STORE) {
+      self.row(s7, 'نسخة سامسونج', version, function () { App.alert('التحديثات', 'تحديث هذه النسخة يتم من متجر تطبيقات سامسونج بعد نشرها.'); });
+      self.row(s7, 'الخصوصية والبيانات', 'عرض', function () {
+        App.alert('الخصوصية والبيانات', 'تُحفظ بيانات الاشتراك والمفضلة على هذا التلفزيون. يتصل التطبيق بمزوّد المحتوى ويستخدم Supabase للتفعيل ومزامنة حالة الاشتراك وإحصاءات مدة المشاهدة وطلبات الدعم. الخدمات الخارجية تتلقى عنوان الإنترنت عند الاتصال بها. اطلب حذف البيانات السحابية من الدعم. مسح الملفات المحلية لا يحذف سجل التفعيل.');
+      });
+    } else self.row(s7, 'فحص تحديث التطبيق', version, TVUpdate.check, 'btn');
     self.row(s7, 'رجّع كل الإعدادات للأصل', null, function () {
       App.confirm('ده هيمسح الاشتراك والمفضلة وكل الإعدادات من التليفزيون. متأكد؟', function () {
         Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
@@ -387,12 +393,16 @@ Screens.settings = {
 /* The UI version comes from the loaded app bundle. The background service
  * and the TizenBrew module listing have independent version numbers. */
 var TVUpdate = (function () {
-  var checking = false;
   function version() {
     var script = document.querySelector('script[src*="js/app.js?v="]');
     var match = script && /[?&]v=(\d+\.\d+\.\d+)/.exec(script.src);
     return match ? match[1] : '?';
   }
+  return { version:version };
+})();
+
+if (!window.__SOBHY_STORE) TVUpdate.check = (function () {
+  var checking = false, version = TVUpdate.version;
   function newer(a, b) {
     var x = a.split('.'), y = b.split('.');
     for (var i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i];
@@ -422,5 +432,5 @@ var TVUpdate = (function () {
       U.toast('تعذّر فحص التحديث · النسخة الحالية ' + version() + ' · جرّب تاني بعد شوية');
     });
   }
-  return { version:version, check:check };
+  return check;
 })();

@@ -105,7 +105,7 @@ html.has-stage #stage { display: block; }
 #topbar { grid-area: top; display: flex; align-items: center; justify-content: space-between; padding: 0 48px 0 44px; position: relative; z-index: 5; }
 .brand { font-size: 34px; font-weight: 800; display: flex; align-items: center; gap: 16px; }
 .brand .logo { display: inline-flex; width: 52px; height: 52px; border-radius: 15px; align-items: center; justify-content: center; font-size: 28px; color: #fff;
-  background: linear-gradient(145deg, var(--ac), rgba(var(--ac2-rgb), .9)); box-shadow: 0 8px 24px rgba(var(--ac-rgb), .3); }
+  background: #10131c; box-shadow: 0 0 0 1px #ffffff26; }
 #screen-title { font-size: 28px; color: var(--t2); font-weight: 600; }
 .clock { text-align: left; direction: ltr; }
 #clock-time { font-size: 38px; font-weight: 700; }
@@ -943,7 +943,7 @@ html.kids-mode #sidebar, html.kids-mode #mini-info, html.kids-mode #screen-title
 html.kids-mode #app { grid-template-columns: 0 minmax(0, 1fr); }
 html.kids-mode body { background: radial-gradient(circle at 20% 10%, #3b2a8f, #1a1440 55%, #120d2e); }
 html.kids-mode #aurora, html.kids-mode #stage { display: none; }
-html.kids-mode .brand .logo { background: linear-gradient(135deg, #ffcf3f, #ff6fa1); }
+html.kids-mode .brand .logo { background: #10131c; }
 .kids-screen .home-inner { padding: 0 40px 40px; }
 .kd-head { display: flex; align-items: center; justify-content: space-between; margin: 0 6px 20px; }
 .kd-hi { display: flex; align-items: center; gap: 24px; }
@@ -1003,7 +1003,7 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="stage"><div class="st-layer"></div><div class="st-layer"></div><div id="stage-trailer"></div><div class="st-scrim"></div></div>
   <div id="app">
     <header id="topbar">
-      <div class="brand"><span class="logo"></span><span class="brand-name">Sobhy<b>IPTV</b></span></div>
+      <div class="brand"><span class="logo"><img src="brand.svg?v=2.9.2" alt="" style="height:42px;width:34px"></span><span class="brand-name">Sobhy<b>IPTV</b></span></div>
       <div id="screen-title"></div>
       <div class="clock-wrap"><div id="mini-info"></div><div class="clock"><div id="clock-time"></div><div id="clock-date"></div></div></div>
     </header>
@@ -1057,49 +1057,49 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="toast" class="hidden"></div>
   <div id="screen-off" class="hidden"></div>
 
-  <script src="vendor/qrcode.js?v=2.9.1"></script>
-  <script src="js/util.js?v=2.9.1"></script>
-  <script src="js/logos.js?v=2.9.1"></script>
-  <script src="js/audioroute.js?v=2.9.1"></script>
-  <script src="js/fuzzy.js?v=2.9.1"></script>
-  <script src="js/icons.js?v=2.9.1"></script>
-  <script src="js/themes.js?v=2.9.1"></script>
-  <script src="js/store.js?v=2.9.1"></script>
-  <script src="js/net.js?v=2.9.1"></script>
-  <script src="js/nav.js?v=2.9.1"></script>
-  <script src="js/vlist.js?v=2.9.1"></script>
-  <script src="js/iptv.js?v=2.9.1"></script>
-  <script src="js/history.js?v=2.9.1"></script>
-  <script src="js/parental.js?v=2.9.1"></script>
-  <script src="js/player.js?v=2.9.1"></script>
-  <script src="js/matches.js?v=2.9.1"></script>
-  <script src="js/news.js?v=2.9.1"></script>
-  <script src="js/ratings.js?v=2.9.1"></script>
-  <script src="js/catalog.js?v=2.9.1"></script>
-  <script src="js/daily.js?v=2.9.1"></script>
-  <script src="js/follow.js?v=2.9.1"></script>
-  <script src="js/promo.js?v=2.9.1"></script>
-  <script src="js/ads.js?v=2.9.1"></script>
-  <script src="js/hero.js?v=2.9.1"></script>
-  <script src="js/rails.js?v=2.9.1"></script>
-  <script src="js/screens.js?v=2.9.1"></script>
-  <script src="js/home.js?v=2.9.1"></script>
-  <script src="js/media.js?v=2.9.1"></script>
-  <script src="js/radio.js?v=2.9.1"></script>
-  <script src="js/details.js?v=2.9.1"></script>
-  <script src="js/search.js?v=2.9.1"></script>
-  <script src="js/tables.js?v=2.9.1"></script>
-  <script src="js/library.js?v=2.9.1"></script>
-  <script src="js/person.js?v=2.9.1"></script>
-  <script src="js/kids.js?v=2.9.1"></script>
-  <script src="js/remote.js?v=2.9.1"></script>
-  <script src="js/diag.js?v=2.9.1"></script>
-  <script src="js/backup.js?v=2.9.1"></script>
-  <script src="js/tools.js?v=2.9.1"></script>
-  <script src="js/settings.js?v=2.9.1"></script>
-  <script src="js/account.js?v=2.9.1"></script>
-  <script src="js/app.js?v=2.9.1"></script>
-  <script src="js/cloud-config.js?v=2.9.1"></script>
-  <script src="js/cloud.js?v=2.9.1"></script>
+  <script src="vendor/qrcode.js?v=2.9.2"></script>
+  <script src="js/util.js?v=2.9.2"></script>
+  <script src="js/logos.js?v=2.9.2"></script>
+  <script src="js/audioroute.js?v=2.9.2"></script>
+  <script src="js/fuzzy.js?v=2.9.2"></script>
+  <script src="js/icons.js?v=2.9.2"></script>
+  <script src="js/themes.js?v=2.9.2"></script>
+  <script src="js/store.js?v=2.9.2"></script>
+  <script src="js/net.js?v=2.9.2"></script>
+  <script src="js/nav.js?v=2.9.2"></script>
+  <script src="js/vlist.js?v=2.9.2"></script>
+  <script src="js/iptv.js?v=2.9.2"></script>
+  <script src="js/history.js?v=2.9.2"></script>
+  <script src="js/parental.js?v=2.9.2"></script>
+  <script src="js/player.js?v=2.9.2"></script>
+  <script src="js/matches.js?v=2.9.2"></script>
+  <script src="js/news.js?v=2.9.2"></script>
+  <script src="js/ratings.js?v=2.9.2"></script>
+  <script src="js/catalog.js?v=2.9.2"></script>
+  <script src="js/daily.js?v=2.9.2"></script>
+  <script src="js/follow.js?v=2.9.2"></script>
+  <script src="js/promo.js?v=2.9.2"></script>
+  <script src="js/ads.js?v=2.9.2"></script>
+  <script src="js/hero.js?v=2.9.2"></script>
+  <script src="js/rails.js?v=2.9.2"></script>
+  <script src="js/screens.js?v=2.9.2"></script>
+  <script src="js/home.js?v=2.9.2"></script>
+  <script src="js/media.js?v=2.9.2"></script>
+  <script src="js/radio.js?v=2.9.2"></script>
+  <script src="js/details.js?v=2.9.2"></script>
+  <script src="js/search.js?v=2.9.2"></script>
+  <script src="js/tables.js?v=2.9.2"></script>
+  <script src="js/library.js?v=2.9.2"></script>
+  <script src="js/person.js?v=2.9.2"></script>
+  <script src="js/kids.js?v=2.9.2"></script>
+  <script src="js/remote.js?v=2.9.2"></script>
+  <script src="js/diag.js?v=2.9.2"></script>
+  <script src="js/backup.js?v=2.9.2"></script>
+  <script src="js/tools.js?v=2.9.2"></script>
+  <script src="js/settings.js?v=2.9.2"></script>
+  <script src="js/account.js?v=2.9.2"></script>
+  <script src="js/app.js?v=2.9.2"></script>
+  <script src="js/cloud-config.js?v=2.9.2"></script>
+  <script src="js/cloud.js?v=2.9.2"></script>
 </body>
 </html>

@@ -64,7 +64,7 @@ window.__SOBHY_STANDALONE = true;
     var base = 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + sha.slice(0, 7) + '/app/';
     get(base + 'index.html', 7000, function (t) {
       var v = /js\/app\.js\?v=(\d+)\.(\d+)\.(\d+)/.exec(t);
-      if (!v || +v[1] < 2 || (+v[1] === 2 && (+v[2] < 9 || (+v[2] === 9 && +v[3] < 1)))) return local();
+      if (!v || +v[1] < 2 || (+v[1] === 2 && (+v[2] < 9 || (+v[2] === 9 && +v[3] < 2)))) return local();
       try { localStorage.setItem('sobhy_wgt_sha', sha); } catch (e) { /* ignore */ }
       boot(base, t);
     }, local);
@@ -79,5 +79,5 @@ window.__SOBHY_STANDALONE = true;
 })();
   </script>
 </head>
-<body><div id="boot">Sobhy<b>IPTV</b></div></body>
+<body><div id="boot"><img src="icon.png" alt="" style="height:96px;margin:18px">Sobhy<b>IPTV</b></div></body>
 </html>

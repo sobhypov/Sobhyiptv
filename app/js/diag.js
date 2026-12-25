@@ -83,10 +83,10 @@ var Diag = (function () {
 
     sec('التطبيق والتليفزيون');
     add({ name: 'الجهاز', ok: true, why: model() });
-    var svc = Net.proxy ? Promise.resolve() : (Net.kickService(), new Promise(function (r) { setTimeout(r, 8000); }));
+    var svc = window.__SOBHY_STORE || Net.proxy ? Promise.resolve() : (Net.kickService(), new Promise(function (r) { setTimeout(r, 8000); }));
     return svc.then(function () {
-    add({ name: 'خدمة التطبيق', ok: !!Net.proxy, why: Net.proxy ? 'شغالة (نسخة ' + (Net.status.version || '?') + ')' : 'مش شغالة (' + Net.status.tries + ' محاولة)' });
-    add({ name: 'TizenBrew والخدمة', ok: Net.tb.status === 'started' || !!Net.proxy, why: (Net.tb.status || 'ماسألتش') + (Net.tb.error ? ' · ' + Net.tb.error : '') + ' · طلبات التشغيل ' + Net.tb.asked });
+    if (!window.__SOBHY_STORE) add({ name: 'خدمة التطبيق', ok: !!Net.proxy, why: Net.proxy ? 'شغالة (نسخة ' + (Net.status.version || '?') + ')' : 'مش شغالة (' + Net.status.tries + ' محاولة)' });
+    if (!window.__SOBHY_STORE) add({ name: 'TizenBrew والخدمة', ok: Net.tb.status === 'started' || !!Net.proxy, why: (Net.tb.status || 'ماسألتش') + (Net.tb.error ? ' · ' + Net.tb.error : '') + ' · طلبات التشغيل ' + Net.tb.asked });
     add({ name: 'مشغّل سامسونج AVPlay', ok: Player.hasAVPlay(), why: Player.hasAVPlay() ? 'متاح' : 'مش متاح في الصفحة دي' });
     var v = document.createElement('video');
     add({ name: 'HLS في مشغّل التليفزيون', ok: !!(v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL')), why: v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL') || 'لأ' });
@@ -105,8 +105,8 @@ var Diag = (function () {
       return Promise.all([
         fetchCheck('ESPN (الماتشات)', 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard'),
         fetchCheck('365Scores (الدوري المصري) مباشر', 'https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&competitions=552'),
-        fetchCheck('365Scores عن طريق الخدمة', 'https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&competitions=552', true)
-      ]).then(function (rs) { rs.forEach(add); });
+        window.__SOBHY_STORE ? null : fetchCheck('365Scores عن طريق الخدمة', 'https://webws.365scores.com/web/standings/?appTypeId=5&langId=27&competitions=552', true)
+      ]).then(function (rs) { rs.filter(Boolean).forEach(add); });
     }).then(function () {
       sec('بث تجريبي من النت (مش من اشتراكك)');
       return tryMedia(TESTS.hls, 'video', 12000).then(function (r) { add({ name: 'فيديو HLS تجريبي', ok: r.ok, why: r.why }); })
@@ -120,7 +120,7 @@ var Diag = (function () {
         if (!ch) { add({ name: 'قناة للتجربة', ok: false, why: 'مش لاقي قنوات' }); return; }
         var base = IPTV.liveUrl(ch.streamId).replace(/\.(ts|m3u8)$/i, '');
         add({ name: 'القناة اللي بجرّبها', ok: true, why: ch.name + ' · ' + host(base) });
-        return probe(base + '.ts').then(function (s) { add({ name: 'السيرفر (TS)', ok: /\s2\d\d/.test(s), why: s }); })
+        return (window.__SOBHY_STORE ? Promise.resolve() : probe(base + '.ts')).then(function (s) { if (s) add({ name: 'السيرفر (TS)', ok: /\s2\d\d/.test(s), why: s }); })
           .then(function () { return wait(1500); })
           .then(function () { return tryMedia(base + '.ts', 'video', 15000); }).then(function (r) { add({ name: 'تشغيل TS في مشغّل التليفزيون', ok: r.ok, why: r.why }); })
           .then(function () { return wait(2000); })
@@ -241,7 +241,7 @@ var Diag = (function () {
     if (!Net.proxy) return;
     try {
       fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: Date.now(), app: '2.9.1', items: list }) }).catch(function () {});
+        body: JSON.stringify({ at: Date.now(), app: '2.9.2', items: list }) }).catch(function () {});
     } catch (e) { /* ignore */ }
   }
 
@@ -283,7 +283,7 @@ Screens.diag = {
       Diag.run(function (items) { last = items; draw(items); }).then(function () {
         running = false;
         btn.innerHTML = ICONS.icon('search') + ' افحص تاني';
-        list.appendChild(h('<div class="dg-done">خلص الفحص. دلوقتي اضغط «اختبار الصوت» وقولّي سمعت ولا لأ. النتيجة كمان على صفحة الموبايل.</div>'));
+        list.appendChild(h('<div class="dg-done">خلص الفحص. دلوقتي اضغط «اختبار الصوت» وقولّي سمعت ولا لأ.</div>'));
         Nav.focus(sbtn);
       }, function (e) { running = false; btn.innerHTML = 'افحص تاني'; U.toast('الفحص وقف: ' + (e && e.message)); });
     }

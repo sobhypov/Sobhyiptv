@@ -208,7 +208,7 @@ var Cloud = (function () {
   }
   function renderLock(err) {
     var s = state(), t = lockTexts(s);
-    lockEl.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand">Sobhy<b>IPTV</b></div>' +
+    lockEl.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand"><img src="brand.svg?v=2.9.2" style="vertical-align:middle;height:70px;margin:0 16px" alt="">Sobhy<b>IPTV</b></div>' +
       '<h1 class="cl-title">' + esc(t[0]) + '</h1><p class="cl-sub">' + esc(t[1]) + '</p>' +
       (s !== 'offline' ? '<div class="cl-code">' + codeBoxes() + '</div>' +
         '<div class="cl-keys">الأرقام من الريموت · <b>◀</b> يمسح رقم · <b>OK</b> تفعيل</div>' : '') +
@@ -269,7 +269,7 @@ var Cloud = (function () {
     var l = api.license() || {}, s = state();
     var stTxt = s === 'ok' ? (l.expires_at ? 'شغال لحد ' + fmtDate(l.expires_at) : 'شغال مدى الحياة') : lockTexts(s)[0];
     var plan = { month: 'شهري', year: 'سنوي', custom: 'مدة خاصة', lifetime: 'مدى الحياة' }[l.plan] || '—';
-    panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand">Sobhy<b>IPTV</b></div><h1 class="cl-title">الاشتراك في البرنامج</h1>' +
+    panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand"><img src="brand.svg?v=2.9.2" style="vertical-align:middle;height:70px;margin:0 16px" alt="">Sobhy<b>IPTV</b></div><h1 class="cl-title">الاشتراك في البرنامج</h1>' +
       '<div class="cl-info"><span>الحالة:</span> <b>' + esc(stTxt) + '</b><br><span>نوع الاشتراك:</span> <b>' + esc(plan) + '</b><br>' +
       (l.customer ? '<span>باسم:</span> <b>' + esc(l.customer) + '</b><br>' : '') +
       '<span>الأزرق لإعادة الاتصال · رقم التليفزيون:</span> <b style="direction:ltr;display:inline-block">' + esc(shortId()) + '</b></div>' +
@@ -277,7 +277,7 @@ var Cloud = (function () {
       '</div>' + sideHtml() + '</div>';
   }
   function renderCode(err) {
-    panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand">Sobhy<b>IPTV</b></div><h1 class="cl-title">كود تجديد</h1>' +
+    panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand"><img src="brand.svg?v=2.9.2" style="vertical-align:middle;height:70px;margin:0 16px" alt="">Sobhy<b>IPTV</b></div><h1 class="cl-title">كود تجديد</h1>' +
       '<p class="cl-sub">ادخل الكود الجديد. لو اشتراكك لسه شغال، المدة الجديدة بتتزوّد على اللي فاضل.</p>' +
       '<div class="cl-code">' + codeBoxes() + '</div><div class="cl-keys">الأرقام من الريموت · <b>◀</b> يمسح رقم · <b>OK</b> تفعيل · <b>رجوع</b> خروج</div>' +
       '<div class="cl-err">' + esc(err || '') + '</div></div>' + sideHtml() + '</div>';
@@ -285,7 +285,7 @@ var Cloud = (function () {
   function renderSupport(note) {
     var stars = '';
     for (var i = 1; i <= 5; i++) stars += '<i class="' + (i <= panel.rating ? 'on' : '') + '">★</i>';
-    panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand">Sobhy<b>IPTV</b></div><h1 class="cl-title">التواصل مع الدعم الفني</h1>' +
+    panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand"><img src="brand.svg?v=2.9.2" style="vertical-align:middle;height:70px;margin:0 16px" alt="">Sobhy<b>IPTV</b></div><h1 class="cl-title">التواصل مع الدعم الفني</h1>' +
       '<p class="cl-sub">قيّم البرنامج بالأسهم واضغط OK. ولو عندك رأي أو مشكلة، امسح الكود بالموبايل واكتبها، وسيب رقمك لو حابب نرجعلك.</p>' +
       '<div class="cl-stars">' + stars + '</div><div class="cl-keys"><b>◀ ▶</b> التقييم · <b>OK</b> ابعت · <b>رجوع</b> خروج</div>' +
       '<div class="cl-err" style="color:#86efac">' + esc(note || '') + '</div></div>' + sideHtml() + '</div>';

@@ -66,15 +66,21 @@ with sync_playwright() as pw:
     version = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text())['version']
     assert page.evaluate("TVUpdate.version()") == version
     assert page.locator('.settings').inner_text().count(version) >= 3
-    page.evaluate("""() => {
-      window.originalJson = Net.json;
-      Net.json = async url => url.includes('commits/main') ? {sha:'a'.repeat(40)} :
-        {name:'sobhyiptv',version:TVUpdate.version()};
-      TVUpdate.check();
-    }""")
-    page.get_by_text('نسختك محدثة').first.wait_for()
-    page.evaluate("() => { Net.json = window.originalJson; }")
-    print('PASS settings version and manual update check')
+    if page.evaluate('!!window.__SOBHY_STORE'):
+        assert page.locator('.settings').get_by_text('فحص تحديث التطبيق').count() == 0
+        assert page.locator('.settings').get_by_text('ريموت الموبايل',exact=True).count() == 0
+        assert page.evaluate('!Net.proxy && typeof PhoneRemote === "undefined"')
+        print('PASS standalone version and direct mode')
+    else:
+        page.evaluate("""() => {
+          window.originalJson = Net.json;
+          Net.json = async url => url.includes('commits/main') ? {sha:'a'.repeat(40)} :
+            {name:'sobhyiptv',version:TVUpdate.version()};
+          TVUpdate.check();
+        }""")
+        page.get_by_text('نسختك محدثة').first.wait_for()
+        page.evaluate("() => { Net.json = window.originalJson; }")
+        print('PASS settings version and manual update check')
     def select(text):
         page.evaluate("Nav.focus(Screens.settings.tabs.content)")
         row = page.locator('.settings .row').filter(has_text=text).first

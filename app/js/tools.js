@@ -90,7 +90,7 @@ var TVTools = (function () {
       return p.then(function () { return label + ' · ' + (Date.now()-start) + ' مللي ثانية'; },
         function () { return label + ' · تعذر الاتصال أو رفض الطلب'; });
     }
-    Promise.all([timed(Net.local('/ping', 4000).then(function (r) { if (!r.ok) throw Error(); }), 'الخدمة المحلية'),
+    Promise.all([window.__SOBHY_STORE ? 'اتصال مباشر بدون خدمة محلية' : timed(Net.local('/ping', 4000).then(function (r) { if (!r.ok) throw Error(); }), 'الخدمة المحلية'),
       IPTV.hasSub() ? timed(IPTV.login().then(function (r) {
         if (r.m3uCount === 0 || (r.status && r.status !== 'Active')) throw Error();
       }), 'الاشتراك') : 'مفيش اشتراك محفوظ'

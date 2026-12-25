@@ -76,3 +76,6 @@ Code: MIT. Bundled: hls.js (Apache-2.0), mpegts.js (Apache-2.0), qrcode-generato
 بعد مطابقة المتطلبات، ينفّذ مالك المشروع ملف SQL في Supabase SQL Editor ثم يضيف `viewerBackup: true,` داخل كائن window.SOBHY_CLOUD في app/js/cloud-config.js وينشر الإعداد. في العيلة اختار نسخ على الجهاز الأول ثم دمج على الآخر مع نفس ملف المشاهدة ونفس مزود Xtream. تشمل النسخة أرقام القنوات المفضلة وقائمتي ومواضع الاستكمال فقط. افتح العنوان لاستكماله. لا تُنقل روابط البث أو بيانات دخول الاشتراك. لا توجد مزامنة آلية في الخلفية.
 
 اختبار SQL المعزول يتطلب تثبيت @electric-sql/pglite في بيئة اختبار وتشغيل `node tests/backup.mjs` من جذر المستودع.
+
+## Samsung TV · 2.9.2
+For the independent, direct-network TV store candidate see [the Arabic build, signing and submission guide](tizen/store/README.md). Run `python3 tizen/store/build.py dist-store/SobhyIPTV` into a new folder. This target has no TizenBrew dependency, local phone service or remote code updater. It is separate from the developer launcher built by `tizen/build.sh`. The supplied store copy and privacy text are drafts for owner review.
