@@ -241,7 +241,7 @@ var Diag = (function () {
     if (!Net.proxy) return;
     try {
       fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: Date.now(), app: '2.5.1', items: list }) }).catch(function () {});
+        body: JSON.stringify({ at: Date.now(), app: '2.6.0', items: list }) }).catch(function () {});
     } catch (e) { /* ignore */ }
   }
 

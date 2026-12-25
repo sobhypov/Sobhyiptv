@@ -28,7 +28,7 @@ Screens.settings = {
   build: function () {
     var self = this;
     self.inner.innerHTML = '';
-    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.5.1 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
+    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.6.0 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -296,7 +296,7 @@ Screens.settings = {
         Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
       });
     }, 'danger');
-    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.5 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
+    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.6 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
     s7.appendChild(about);
   },
 

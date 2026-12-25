@@ -18,7 +18,15 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '1.9.0';
+var VERSION = '2.0.0';
+// A copy started by an older copy that found this newer code on GitHub (see the end of the file).
+var IS_CHILD = typeof __sobhyChild !== 'undefined' && __sobhyChild === true;
+var REPO = 'sobhypov/Sobhyiptv';
+function newerVersion(a, b) {
+  var x = String(a || '0').split('.'), y = String(b || '0').split('.');
+  for (var i = 0; i < 3; i++) { var d = (Number(x[i]) || 0) - (Number(y[i]) || 0); if (d) return d > 0; }
+  return false;
+}
 var STARTED = Date.now();
 var PROXY_PORT = 8085;
 var SETUP_PORT = 8086;
@@ -409,9 +417,10 @@ var proxyServer = http.createServer(function (req, res) {
     case '/ping':
       return sendJson(req, res, 200, { ok: true, version: VERSION, node: process.version, up: Math.round((Date.now() - STARTED) / 1000) });
     case '/shutdown':
-      // A newer copy of this service asks the old one (from an earlier launch) to free the ports.
+      // A newer copy of this service asks this one (from an earlier launch) to free the ports.
+      // Only a newer copy may do that, so an old copy started later can't push this one out.
       sendJson(req, res, 200, { ok: true, version: VERSION });
-      if (String(q.from || '') !== VERSION) setTimeout(function () { try { proxyServer.close(); setupServer.close(); } catch (e) { /* ignore */ } }, 100);
+      if (newerVersion(String(q.from || ''), VERSION)) setTimeout(stopAll, 100);
       return;
     case '/media':
       return handleMedia(req, res, q);
@@ -858,6 +867,39 @@ var setupServer = http.createServer(function (req, res) {
   send(404, page('<p>الصفحة مش موجودة.</p>'));
 });
 
+/* Open connections are kept so that stepping down really frees the ports: closing a server
+   alone leaves the app's kept-alive connections talking to the old copy. */
+var stopped = false;
+function track(server) {
+  var socks = [];
+  server.on('connection', function (sk) {
+    socks.push(sk);
+    sk.on('close', function () { var i = socks.indexOf(sk); if (i >= 0) socks.splice(i, 1); });
+  });
+  server._socks = socks;
+}
+function stopAll() {
+  stopped = true;
+  [proxyServer, setupServer].forEach(function (sv) {
+    try { sv.close(); } catch (e) { /* ignore */ }
+    (sv._socks || []).slice().forEach(function (sk) { try { sk.destroy(); } catch (e) { /* ignore */ } });
+  });
+  console.log('[sobhyiptv] ' + VERSION + ' stepped down for a newer copy');
+}
+track(proxyServer);
+track(setupServer);
+
+function pingPort(port, cb) {
+  var done = false;
+  var rq = http.get({ host: '127.0.0.1', port: port, path: '/ping', headers: { Origin: 'http://127.0.0.1:8081' } }, function (r) {
+    var b = '';
+    r.on('data', function (c) { b += c; });
+    r.on('end', function () { if (done) return; done = true; try { cb(JSON.parse(b).version || ''); } catch (e) { cb(''); } });
+  });
+  rq.setTimeout(2000, function () { rq.abort(); });
+  rq.on('error', function () { if (!done) { done = true; cb(''); } });
+}
+
 function listen(server, port, host, name) {
   var tries = 0;
   server.on('listening', function () { console.log('[sobhyiptv] ' + name + ' listening on ' + host + ':' + port); });
@@ -865,7 +907,17 @@ function listen(server, port, host, name) {
   server.on('error', function (e) {
     console.log('[sobhyiptv] ' + name + ' server error: ' + (e && e.code || e));
     // An older copy from an earlier launch may still hold the port: ask it to step down, then retry.
-    if (e && e.code === 'EADDRINUSE' && tries++ < 6) {
+    if (stopped) return;
+    if (e && e.code === 'EADDRINUSE' && tries === 0) {
+      // The same version already runs: leave it be and stay quiet, so there is only one copy.
+      tries++;
+      pingPort(8085, function (v) {
+        if (v === VERSION && name === 'proxy') { console.log('[sobhyiptv] same version already running'); stopAll(); return; }
+        if (v === VERSION && name === 'setup') { stopAll(); return; }
+        http.get({ host: '127.0.0.1', port: 8085, path: '/shutdown?from=' + VERSION, headers: { Origin: 'http://127.0.0.1:8081' } }, function (r) { r.resume(); }).on('error', function () {});
+        setTimeout(go, 1500);
+      });
+    } else if (e && e.code === 'EADDRINUSE' && tries++ < 6) {
       http.get({ host: '127.0.0.1', port: PROXY_PORT, path: '/shutdown?from=' + VERSION, headers: { Origin: 'http://127.0.0.1:8081' } }, function (r) { r.resume(); })
         .on('error', function () {});
       setTimeout(go, 1500);
@@ -879,9 +931,59 @@ function listen(server, port, host, name) {
   go();
 }
 
-listen(proxyServer, PROXY_PORT, '127.0.0.1', 'proxy');
-// Read the logo list early, in the background, so the first channel list gets its logos at once.
-setTimeout(function () { loadLogoDb(function () {}); }, 15000);
-listen(setupServer, SETUP_PORT, '0.0.0.0', 'setup');
+function startSelf() {
+  // Ask copies on the spare ports to step down too (only older ones will).
+  [8085, 8095].forEach(function (p) {
+    http.get({ host: '127.0.0.1', port: p, path: '/shutdown?from=' + VERSION, headers: { Origin: 'http://127.0.0.1:8081' } }, function (r) { r.resume(); }).on('error', function () {});
+  });
+  setTimeout(function () {
+    listen(proxyServer, PROXY_PORT, '127.0.0.1', 'proxy');
+    listen(setupServer, SETUP_PORT, '0.0.0.0', 'setup');
+  }, 600);
+  // Read the logo list early, in the background, so the first channel list gets its logos at once.
+  setTimeout(function () { if (!stopped) loadLogoDb(function () {}); }, 15000);
+}
+
+/* Self-update. TizenBrew starts the service file of the module as it was added, which can be an
+   old commit. So look up the newest commit on GitHub; if its service is newer, run that code
+   instead of this one. If GitHub can't be reached in a few seconds, this copy starts. */
+function getText(url, cb) {
+  var done = false;
+  function finish(e, t) { if (!done) { done = true; cb(e, t); } }
+  try {
+    var o = urlLib.parse(url);
+    o.headers = { 'User-Agent': 'SobhyIPTV-service', Accept: 'application/vnd.github+json' };
+    var rq = https.get(o, function (r) {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); return getText(urlLib.resolve(url, r.headers.location), finish); }
+      if (r.statusCode !== 200) { r.resume(); return finish(new Error('HTTP ' + r.statusCode)); }
+      var b = [];
+      r.on('data', function (c) { b.push(c); });
+      r.on('end', function () { finish(null, Buffer.concat(b).toString('utf8')); });
+    });
+    rq.setTimeout(5000, function () { rq.abort(); finish(new Error('timeout')); });
+    rq.on('error', function (e) { finish(e); });
+  } catch (e) { finish(e); }
+}
+function selfUpdate(next) {
+  var gave = false;
+  var giveUp = setTimeout(function () { gave = true; next(); }, 9000);
+  function stay() { if (!gave) { gave = true; clearTimeout(giveUp); next(); } }
+  getText('https://api.github.com/repos/' + REPO + '/commits/main', function (e, t) {
+    var sha = '';
+    try { sha = JSON.parse(t).sha || ''; } catch (x) { /* ignore */ }
+    if (e || !/^[0-9a-f]{40}$/.test(sha)) return stay();
+    getText('https://cdn.jsdelivr.net/gh/' + REPO.toLowerCase() + '@' + sha.slice(0, 7) + '/service/service.js', function (e2, code) {
+      var m = !e2 && /var VERSION = '([\d.]+)'/.exec(code || '');
+      if (!m || !newerVersion(m[1], VERSION) || gave) return stay();
+      gave = true; clearTimeout(giveUp);
+      console.log('[sobhyiptv] ' + VERSION + ' runs the newer service ' + m[1]);
+      try { new Function('require', 'module', '__sobhyChild', code)(require, typeof module !== 'undefined' ? module : { exports: {} }, true); }
+      catch (x) { console.log('[sobhyiptv] newer service failed: ' + (x && x.message)); startSelf(); }
+    });
+  });
+}
+
+if (IS_CHILD) startSelf();
+else selfUpdate(startSelf);
 
 module.exports = { version: VERSION };
