@@ -4,6 +4,45 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=1920, initial-scale=1">
   <title>SobhyIPTV</title>
+  <script>
+/* Self-update. TizenBrew loads this page from jsDelivr, which can keep serving an old copy of a
+   GitHub branch for hours. So ask GitHub for the newest commit and, if this page isn't it, open
+   that exact commit's copy instead (a commit's files never change, so it is never stale). Same
+   address on the TV, so settings and the subscription stay. */
+(function () {
+  try {
+    var m = /^\/module\/([^\/]+)\//.exec(location.pathname);
+    if (!m) return;
+    var name = decodeURIComponent(m[1]);
+    var base = name.split('@')[0], cur = (name.split('@')[1] || '').toLowerCase();
+    if (!/^gh\/[\w.-]+\/[\w.-]+$/.test(base)) return;
+    var repo = base.slice(3);
+    var go = function (sha) {
+      sha = String(sha || '').trim().toLowerCase();
+      if (!/^[0-9a-f]{40}$/.test(sha)) return;
+      var short = sha.slice(0, 7);
+      if (cur && sha.indexOf(cur) === 0) return;              // already on it
+      if (sessionStorage.getItem('sobhy_upd_to') === short) return; // tried once this session
+      sessionStorage.setItem('sobhy_upd_to', short);
+      location.replace('/module/' + encodeURIComponent(base + '@' + short) + '/app/index.html' + location.search);
+    };
+    var c = null;
+    try { c = JSON.parse(localStorage.getItem('sobhy_upd') || 'null'); } catch (e) { c = null; }
+    if (c && Date.now() - c.at < 10 * 60000) return go(c.sha);
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://api.github.com/repos/' + repo + '/commits/main', true);
+    x.timeout = 3500;
+    x.onload = function () {
+      try {
+        var sha = JSON.parse(x.responseText).sha;
+        localStorage.setItem('sobhy_upd', JSON.stringify({ at: Date.now(), sha: sha }));
+        go(sha);
+      } catch (e) { /* stay */ }
+    };
+    x.send();
+  } catch (e) { /* stay on this copy */ }
+})();
+  </script>
   <style>
 @font-face{font-family:'Lw Plex';font-style:normal;font-display:swap;font-weight:400;src:url(fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2'),url(https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.3.1/files/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;}
 @font-face{font-family:'Lw Plex';font-style:normal;font-display:swap;font-weight:400;src:url(fonts/ibm-plex-sans-arabic-latin-400-normal.woff2) format('woff2'),url(https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-arabic@5.3.1/files/ibm-plex-sans-arabic-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
@@ -919,44 +958,44 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="toast" class="hidden"></div>
   <div id="screen-off" class="hidden"></div>
 
-  <script src="vendor/qrcode.js?v=2.4.2"></script>
-  <script src="js/util.js?v=2.4.2"></script>
-  <script src="js/logos.js?v=2.4.2"></script>
-  <script src="js/audioroute.js?v=2.4.2"></script>
-  <script src="js/fuzzy.js?v=2.4.2"></script>
-  <script src="js/icons.js?v=2.4.2"></script>
-  <script src="js/themes.js?v=2.4.2"></script>
-  <script src="js/store.js?v=2.4.2"></script>
-  <script src="js/net.js?v=2.4.2"></script>
-  <script src="js/nav.js?v=2.4.2"></script>
-  <script src="js/vlist.js?v=2.4.2"></script>
-  <script src="js/iptv.js?v=2.4.2"></script>
-  <script src="js/history.js?v=2.4.2"></script>
-  <script src="js/parental.js?v=2.4.2"></script>
-  <script src="js/player.js?v=2.4.2"></script>
-  <script src="js/matches.js?v=2.4.2"></script>
-  <script src="js/news.js?v=2.4.2"></script>
-  <script src="js/ratings.js?v=2.4.2"></script>
-  <script src="js/catalog.js?v=2.4.2"></script>
-  <script src="js/daily.js?v=2.4.2"></script>
-  <script src="js/follow.js?v=2.4.2"></script>
-  <script src="js/promo.js?v=2.4.2"></script>
-  <script src="js/ads.js?v=2.4.2"></script>
-  <script src="js/hero.js?v=2.4.2"></script>
-  <script src="js/rails.js?v=2.4.2"></script>
-  <script src="js/screens.js?v=2.4.2"></script>
-  <script src="js/home.js?v=2.4.2"></script>
-  <script src="js/media.js?v=2.4.2"></script>
-  <script src="js/radio.js?v=2.4.2"></script>
-  <script src="js/details.js?v=2.4.2"></script>
-  <script src="js/search.js?v=2.4.2"></script>
-  <script src="js/tables.js?v=2.4.2"></script>
-  <script src="js/library.js?v=2.4.2"></script>
-  <script src="js/kids.js?v=2.4.2"></script>
-  <script src="js/remote.js?v=2.4.2"></script>
-  <script src="js/diag.js?v=2.4.2"></script>
-  <script src="js/settings.js?v=2.4.2"></script>
-  <script src="js/account.js?v=2.4.2"></script>
-  <script src="js/app.js?v=2.4.2"></script>
+  <script src="vendor/qrcode.js?v=2.4.3"></script>
+  <script src="js/util.js?v=2.4.3"></script>
+  <script src="js/logos.js?v=2.4.3"></script>
+  <script src="js/audioroute.js?v=2.4.3"></script>
+  <script src="js/fuzzy.js?v=2.4.3"></script>
+  <script src="js/icons.js?v=2.4.3"></script>
+  <script src="js/themes.js?v=2.4.3"></script>
+  <script src="js/store.js?v=2.4.3"></script>
+  <script src="js/net.js?v=2.4.3"></script>
+  <script src="js/nav.js?v=2.4.3"></script>
+  <script src="js/vlist.js?v=2.4.3"></script>
+  <script src="js/iptv.js?v=2.4.3"></script>
+  <script src="js/history.js?v=2.4.3"></script>
+  <script src="js/parental.js?v=2.4.3"></script>
+  <script src="js/player.js?v=2.4.3"></script>
+  <script src="js/matches.js?v=2.4.3"></script>
+  <script src="js/news.js?v=2.4.3"></script>
+  <script src="js/ratings.js?v=2.4.3"></script>
+  <script src="js/catalog.js?v=2.4.3"></script>
+  <script src="js/daily.js?v=2.4.3"></script>
+  <script src="js/follow.js?v=2.4.3"></script>
+  <script src="js/promo.js?v=2.4.3"></script>
+  <script src="js/ads.js?v=2.4.3"></script>
+  <script src="js/hero.js?v=2.4.3"></script>
+  <script src="js/rails.js?v=2.4.3"></script>
+  <script src="js/screens.js?v=2.4.3"></script>
+  <script src="js/home.js?v=2.4.3"></script>
+  <script src="js/media.js?v=2.4.3"></script>
+  <script src="js/radio.js?v=2.4.3"></script>
+  <script src="js/details.js?v=2.4.3"></script>
+  <script src="js/search.js?v=2.4.3"></script>
+  <script src="js/tables.js?v=2.4.3"></script>
+  <script src="js/library.js?v=2.4.3"></script>
+  <script src="js/kids.js?v=2.4.3"></script>
+  <script src="js/remote.js?v=2.4.3"></script>
+  <script src="js/diag.js?v=2.4.3"></script>
+  <script src="js/settings.js?v=2.4.3"></script>
+  <script src="js/account.js?v=2.4.3"></script>
+  <script src="js/app.js?v=2.4.3"></script>
 </body>
 </html>
