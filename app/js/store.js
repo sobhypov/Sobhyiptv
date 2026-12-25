@@ -1,0 +1,96 @@
+/* Settings saved on the TV only (localStorage of the app). */
+var LEAGUES = [
+  { id: 'uefa.champions', name: 'دوري أبطال أوروبا' },
+  { id: 'eng.1', name: 'الدوري الإنجليزي' },
+  { id: 'esp.1', name: 'الدوري الإسباني' },
+  { id: 'ita.1', name: 'الدوري الإيطالي' },
+  { id: 'ger.1', name: 'الدوري الألماني' },
+  { id: 'fra.1', name: 'الدوري الفرنسي' },
+  { id: 'egy.1', name: 'الدوري المصري' },
+  { id: 'ksa.1', name: 'الدوري السعودي' },
+  { id: 'uefa.europa', name: 'الدوري الأوروبي' },
+  { id: 'uefa.europa.conf', name: 'دوري المؤتمر الأوروبي' },
+  { id: 'caf.champions', name: 'دوري أبطال أفريقيا' },
+  { id: 'eng.fa', name: 'كأس الاتحاد الإنجليزي' },
+  { id: 'esp.copa_del_rey', name: 'كأس ملك إسبانيا' },
+  { id: 'eng.league_cup', name: 'كأس الرابطة الإنجليزية' },
+  { id: 'uefa.nations', name: 'دوري الأمم الأوروبية' },
+  { id: 'fifa.friendly', name: 'مباريات ودية دولية' }
+];
+
+var FREE_LISTS = [
+  { id: 'ara', name: 'كل القنوات العربية', url: 'https://iptv-org.github.io/iptv/languages/ara.m3u' },
+  { id: 'eg', name: 'قنوات مصر', url: 'https://iptv-org.github.io/iptv/countries/eg.m3u' },
+  { id: 'sa', name: 'قنوات السعودية', url: 'https://iptv-org.github.io/iptv/countries/sa.m3u' },
+  { id: 'ae', name: 'قنوات الإمارات', url: 'https://iptv-org.github.io/iptv/countries/ae.m3u' },
+  { id: 'sports', name: 'رياضة (عالمي)', url: 'https://iptv-org.github.io/iptv/categories/sports.m3u' },
+  { id: 'news', name: 'أخبار (عالمي)', url: 'https://iptv-org.github.io/iptv/categories/news.m3u' },
+  { id: 'kids', name: 'أطفال (عالمي)', url: 'https://iptv-org.github.io/iptv/categories/kids.m3u' },
+  { id: 'docs', name: 'وثائقي (عالمي)', url: 'https://iptv-org.github.io/iptv/categories/documentary.m3u' }
+];
+
+var Store = (function () {
+  var PREFIX = 'lawhati_';
+  var DEFAULTS = {
+    sub: null,
+    feeds: [
+      { name: 'بي بي سي عربي', url: 'https://feeds.bbci.co.uk/arabic/rss.xml' },
+      { name: 'سكاي نيوز عربية', url: 'https://www.skynewsarabia.com/web/rss' },
+      { name: 'فرانس 24 عربي', url: 'https://www.france24.com/ar/rss' },
+      { name: 'دويتشه فيله عربي', url: 'https://rss.dw.com/rdf/rss-ar-all' },
+      { name: 'الجزيرة نت', url: 'https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9' }
+    ],
+    leagues: ['uefa.champions', 'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'egy.1', 'ksa.1', 'uefa.europa', 'caf.champions'],
+    freeLists: ['ara', 'eg', 'sa', 'ae', 'sports', 'news', 'kids', 'docs'],
+    player: { engine: 'auto', liveFormat: 'auto' },
+    theme: 'cinema',
+    motion: 'full',
+    tmdbKey: '',
+    omdbKey: '',
+    favorites: [],
+    lastChannel: null,
+    font: 'auto',
+    city: { name: 'الإسكندرية', lat: 31.2001, lon: 29.9187 },
+    follow: { teams: [], matches: [] },
+    alertLead: 15,
+    goalAlerts: true,
+    trailers: true,
+    leagueChannel: {},
+    radioFavs: [],
+    searches: []
+  };
+
+  function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+
+  function get(k) {
+    try {
+      var v = localStorage.getItem(PREFIX + k);
+      if (v != null) return JSON.parse(v);
+    } catch (e) { /* ignore */ }
+    return clone(DEFAULTS[k]);
+  }
+
+  function set(k, v) {
+    try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) { U.toast('تعذّر حفظ الإعدادات على التليفزيون'); }
+  }
+
+  function reset() {
+    Object.keys(DEFAULTS).forEach(function (k) { try { localStorage.removeItem(PREFIX + k); } catch (e) { /* ignore */ } });
+  }
+
+  function isFav(key) {
+    return get('favorites').some(function (f) { return f.key === key; });
+  }
+
+  function toggleFav(ch) {
+    var favs = get('favorites');
+    var i = -1;
+    favs.forEach(function (f, idx) { if (f.key === ch.key) i = idx; });
+    if (i >= 0) favs.splice(i, 1);
+    else favs.push({ key: ch.key, name: ch.name, logo: ch.logo || '', url: ch.url || '', src: ch.src, streamId: ch.streamId || null, num: ch.num || null });
+    set('favorites', favs);
+    return i < 0;
+  }
+
+  return { get: get, set: set, reset: reset, isFav: isFav, toggleFav: toggleFav, DEFAULTS: DEFAULTS };
+})();

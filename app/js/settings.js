@@ -1,0 +1,303 @@
+/* Settings: account link, parental lock, themes, ratings, news feeds, leagues, free lists, player. */
+Screens.settings = {
+  title: 'الإعدادات', icon: 'gear',
+  mount: function (root) {
+    var self = this;
+    root.innerHTML = '';
+    var outer = h('<div class="settings"><div class="settings-inner"></div></div>');
+    root.appendChild(outer);
+    var inner = U.$('.settings-inner', outer);
+    Nav.scroller(outer, inner);
+    self.inner = inner;
+    self.build();
+  },
+
+  section: function (title) {
+    var s = h('<div class="sec"><h3>' + U.esc(title) + '</h3></div>');
+    this.inner.appendChild(s);
+    return s;
+  },
+
+  row: function (parent, label, val, fn, cls) {
+    var r = h('<div class="row ' + (cls || '') + '"><span>' + U.esc(label) + '</span>' + (val != null ? '<span class="val">' + U.esc(val) + '</span>' : '') + '</div>');
+    Nav.make(r, fn);
+    parent.appendChild(r);
+    return r;
+  },
+
+  build: function () {
+    var self = this;
+    self.inner.innerHTML = '';
+
+    /* Account */
+    var sub = Store.get('sub');
+    var s1 = self.section('الحساب');
+    var acc = h('<div class="row acc-row" data-autofocus><span class="ar-ic">' + ICONS.icon('user') + '</span><span class="ar-t"><b>الحساب والاشتراك</b><small>' +
+      U.esc(sub ? (sub.name || (sub.type === 'm3u' ? 'رابط M3U' : 'اشتراك Xtream')) + ' · اضغط للتعديل أو لإضافة اشتراك تاني' : 'لسه مفيش اشتراك · اضغط عشان تضيفه') + '</small></span><span class="val">›</span></div>');
+    Nav.make(acc, function () { App.go('account'); });
+    s1.appendChild(acc);
+
+    /* Parental lock */
+    var par = Parental.settings();
+    var sP = self.section('قفل الكبار');
+    self.row(sP, 'إخفاء تصنيفات الكبار', par.on ? 'شغال' : 'مقفول', function () {
+      var p = Parental.settings(); p.on = !p.on; Store.set('parental', p); Parental.lock(); IPTV.reset();
+      this.querySelector('.val').textContent = p.on ? 'شغال' : 'مقفول';
+    });
+    self.row(sP, 'تغيير الرمز', '••••', function () {
+      var oldF = App.field('الرمز الحالي', '', 'password'), newF = App.field('الرمز الجديد (4 أرقام)', '', 'password');
+      App.modal({ title: 'تغيير رمز قفل الكبار', body: [oldF.el, newF.el], focus: oldF.el, actions: [
+        { label: 'حفظ', primary: true, fn: function () {
+          var p = Parental.settings();
+          if (oldF.input.value.trim() !== p.pin) return U.toast('الرمز الحالي غلط');
+          if (!/^\d{4,8}$/.test(newF.input.value.trim())) return U.toast('الرمز لازم يكون من 4 لـ 8 أرقام');
+          p.pin = newF.input.value.trim(); Store.set('parental', p); App.closeModal(); U.toast('اتغيّر الرمز');
+        } },
+        { label: 'إلغاء', fn: App.closeModal }
+      ] });
+    });
+
+    /* News feeds */
+    var s3 = self.section('مصادر الأخبار (RSS)');
+    Store.get('feeds').forEach(function (f, i) {
+      self.row(s3, f.name, f.url, function () { self.editFeed(i); });
+    });
+    self.row(s3, '+ إضافة مصدر أخبار', null, function () { self.editFeed(-1); }, 'btn');
+
+    /* Leagues */
+    var s4 = self.section('الدوريات اللي تظهر في الماتشات');
+    var g4 = h('<div class="grid-toggles"></div>');
+    s4.appendChild(g4);
+    var chosen = Store.get('leagues');
+    LEAGUES.forEach(function (l) {
+      var t = h('<div class="toggle' + (chosen.indexOf(l.id) >= 0 ? ' on' : '') + '"><span>' + U.esc(l.name) + '</span><span class="sw"><i></i></span></div>');
+      Nav.make(t, function () {
+        var cur = Store.get('leagues');
+        var i = cur.indexOf(l.id);
+        if (i >= 0) cur.splice(i, 1);
+        else {
+          // keep the catalog order
+          cur.push(l.id);
+          cur.sort(function (a, b) { return LEAGUES.map(function (x) { return x.id; }).indexOf(a) - LEAGUES.map(function (x) { return x.id; }).indexOf(b); });
+        }
+        Store.set('leagues', cur);
+        t.classList.toggle('on', i < 0);
+      });
+      g4.appendChild(t);
+    });
+
+    /* Free lists */
+    var s5 = self.section('القنوات المجانية (قوائم iptv-org العامة)');
+    var g5 = h('<div class="grid-toggles"></div>');
+    s5.appendChild(g5);
+    var onLists = Store.get('freeLists');
+    FREE_LISTS.forEach(function (l) {
+      var t = h('<div class="toggle' + (onLists.indexOf(l.id) >= 0 ? ' on' : '') + '"><span>' + U.esc(l.name) + '</span><span class="sw"><i></i></span></div>');
+      Nav.make(t, function () {
+        var cur = Store.get('freeLists');
+        var i = cur.indexOf(l.id);
+        if (i >= 0) cur.splice(i, 1); else cur.push(l.id);
+        Store.set('freeLists', cur);
+        t.classList.toggle('on', i < 0);
+      });
+      g5.appendChild(t);
+    });
+
+    /* Look */
+    var sL = self.section('الثيم');
+    var tg = h('<div class="theme-grid"></div>');
+    sL.appendChild(tg);
+    THEMES.forEach(function (th) {
+      var cur = Theme.current().id === th.id;
+      var p = th.preview;
+      var x = h('<div class="theme-card' + (cur ? ' cur' : '') + '">' +
+        '<div class="tc-prev" style="background:' + p[0] + '"><i style="background:' + p[1] + '"></i><b style="background:' + p[2] + '"></b><b style="background:' + p[2] + '"></b><b style="background:' + p[2] + '"></b></div>' +
+        '<div class="tc-name">' + U.esc(th.name) + (cur ? ' <span class="tc-on">مستخدم</span>' : '') + '</div><div class="tc-desc">' + U.esc(th.desc) + '</div></div>');
+      Nav.make(x, function () {
+        Store.set('theme', th.id);
+        Theme.apply();
+        App.rebuild('settings');
+        U.toast('اتغيّر الثيم لـ ' + th.name);
+      });
+      tg.appendChild(x);
+    });
+    var motionNames = { full: 'كاملة', low: 'خفيفة (أسرع على التليفزيونات القديمة)' };
+    self.row(sL, 'الحركة والتأثيرات', motionNames[Store.get('motion')] || motionNames.full, function () {
+      var m = Store.get('motion') === 'low' ? 'full' : 'low';
+      Store.set('motion', m); Theme.apply();
+      this.querySelector('.val').textContent = motionNames[m];
+    });
+
+    /* Font */
+    var fontNow = Store.get('font') || 'auto';
+    self.row(sL, 'الخط', (FONTS.filter(function (f) { return f.id === fontNow; })[0] || FONTS[0]).name, function () {
+      var i = FONTS.map(function (f) { return f.id; }).indexOf(Store.get('font') || 'auto');
+      var f = FONTS[(i + 1) % FONTS.length];
+      Store.set('font', f.id); Theme.apply();
+      this.querySelector('.val').textContent = f.name;
+    });
+    var trNames = { true: 'شغال', false: 'مقفول' };
+    self.row(sL, 'إعلان الفيلم في الخلفية', trNames[Store.get('trailers') !== false], function () {
+      var v = Store.get('trailers') === false; Store.set('trailers', v);
+      this.querySelector('.val').textContent = trNames[v];
+    });
+
+    /* Kids profile */
+    var sK = self.section('وضع الأطفال');
+    self.row(sK, 'افتح وضع الأطفال', 'كرتون وقنوات أطفال بس', function () { Kids.enter(); }, 'btn');
+    sK.appendChild(h('<div class="hint" style="padding:0 10px 6px">في وضع الأطفال القائمة والإعدادات بتختفي، والخروج محتاج رمز قفل الكبار.</div>'));
+
+    /* Bottom bar: news or ads */
+    var ac = Ads.cfg();
+    var sAd = self.section('الشريط اللي تحت');
+    var modeNames = { news: 'الأخبار', ads: 'الإعلانات' };
+    self.row(sAd, 'الشريط بيعرض', modeNames[ac.mode], function () {
+      var c = Ads.cfg(); c.mode = c.mode === 'ads' ? 'news' : 'ads'; Ads.saveCfg(c); Ads.shareWithPhone(); App.refreshTicker();
+      this.querySelector('.val').textContent = modeNames[c.mode];
+      if (c.mode === 'ads' && !Ads.local().length) U.toast('لسه مفيش إعلانات، ضيفها من «لوحة الإعلانات». لحد ما تضيف هيفضل يعرض الأخبار.');
+    });
+    self.row(sAd, 'لوحة الإعلانات', 'إضافة وتعديل ونشر (بالرمز)', function () { AdsAdmin.open(function () { self.build(); }); });
+    var spNames = { slow: 'بطيء', normal: 'عادي', fast: 'سريع' }, spOrder = ['slow', 'normal', 'fast'];
+    self.row(sAd, 'سرعة الإعلانات', spNames[ac.speed], function () {
+      var c = Ads.cfg(); c.speed = spOrder[(spOrder.indexOf(c.speed) + 1) % 3]; Ads.saveCfg(c); App.refreshTicker();
+      this.querySelector('.val').textContent = spNames[c.speed];
+    });
+    sAd.appendChild(h('<div class="hint" style="padding:0 10px 6px">تقدر تعمل كل ده من موبايلك كمان: الإعدادات ← ريموت الموبايل ← «إعلانات الشريط اللي تحت». الإعلانات بتوصل لكل اللي مشغّلين التطبيق لما تنشرها في ملف ads.json على GitHub.</div>'));
+
+    /* Follow-us banner */
+    var pc = Promo.cfg();
+    var sPr = self.section('شريط «تابعنا» (SobhyPOV)');
+    var onNames = { true: 'ظاهر', false: 'مخفي' };
+    self.row(sPr, 'إظهار الشريط', onNames[pc.on], function () { var c = Promo.cfg(); c.on = !c.on; Promo.save(c); this.querySelector('.val').textContent = onNames[c.on]; });
+    var txtF = App.field('الجملة', pc.text, 'text');
+    txtF.input.style.direction = 'rtl';
+    txtF.input._onDone = function () { var c = Promo.cfg(); c.text = txtF.input.value.trim() || c.text; Promo.save(c); Nav.focus(txtF.el); };
+    var userF = App.field('اليوزر نيم', pc.user, 'text', 'SobhyPOV');
+    userF.input._onDone = function () { var c = Promo.cfg(); c.user = userF.input.value.trim().replace(/^@/, ''); Promo.save(c); Nav.focus(userF.el); };
+    sPr.appendChild(txtF.el); sPr.appendChild(userF.el);
+    var everyList = [5, 10, 15, 30, 60], durList = [10, 15, 20, 30];
+    self.row(sPr, 'بيظهر كل', pc.every + ' دقيقة', function () {
+      var c = Promo.cfg(); c.every = everyList[(everyList.indexOf(Number(c.every)) + 1) % everyList.length]; Promo.save(c);
+      this.querySelector('.val').textContent = c.every + ' دقيقة';
+    });
+    self.row(sPr, 'بيفضل ظاهر', pc.dur + ' ثانية', function () {
+      var c = Promo.cfg(); c.dur = durList[(durList.indexOf(Number(c.dur)) + 1) % durList.length]; Promo.save(c);
+      this.querySelector('.val').textContent = c.dur + ' ثانية';
+    });
+    var posName = function (id) { return (PROMO_POSITIONS.filter(function (p) { return p.id === id; })[0] || PROMO_POSITIONS[0]).name; };
+    self.row(sPr, 'مكانه على الشاشة', posName(pc.pos), function () {
+      var c = Promo.cfg(); var ids = PROMO_POSITIONS.map(function (p) { return p.id; });
+      c.pos = ids[(ids.indexOf(c.pos) + 1) % ids.length]; Promo.save(c);
+      this.querySelector('.val').textContent = posName(c.pos);
+      Promo.show(true);
+    });
+    var ipNames = { true: 'أيوه', false: 'لأ' };
+    self.row(sPr, 'يظهر وإنت بتتفرج', ipNames[pc.inPlayer], function () { var c = Promo.cfg(); c.inPlayer = !c.inPlayer; Promo.save(c); this.querySelector('.val').textContent = ipNames[c.inPlayer]; });
+    self.row(sPr, 'اعرضه دلوقتي', null, function () { Promo.show(true); }, 'btn');
+
+    /* Today strip */
+    var sD = self.section('الصلاة والطقس');
+    self.row(sD, 'المدينة', Store.get('city').name, function () {
+      var row = this;
+      var f = App.field('اسم المدينة (عربي أو إنجليزي)', '', 'text', 'Cairo');
+      f.input.style.direction = 'rtl';
+      App.modal({ title: 'مدينة مواقيت الصلاة والطقس', body: [f.el], focus: f.el, actions: [
+        { label: 'دوّر', primary: true, fn: function () {
+          var q = f.input.value.trim(); if (!q) return;
+          Daily.findCity(q).then(function (c) {
+            if (!c) return U.toast('مش لاقي المدينة دي، جرّب اسم تاني');
+            Store.set('city', c); App.closeModal(); row.querySelector('.val').textContent = c.name; U.toast('اتغيّرت المدينة لـ ' + c.name);
+          }, function () { U.toast('تعذّر البحث دلوقتي'); });
+        } },
+        { label: 'إلغاء', fn: App.closeModal }
+      ] });
+    });
+
+    /* Match alerts */
+    var sA = self.section('تنبيهات الماتشات');
+    var leads = [5, 10, 15, 30, 60];
+    self.row(sA, 'نبهني قبل الماتش بـ', Store.get('alertLead') + ' دقيقة', function () {
+      var v = leads[(leads.indexOf(Number(Store.get('alertLead'))) + 1) % leads.length]; Store.set('alertLead', v);
+      this.querySelector('.val').textContent = v + ' دقيقة';
+    });
+    var gNames = { true: 'شغال', false: 'مقفول' };
+    self.row(sA, 'شريط الأجوان وإنت بتتفرج', gNames[Store.get('goalAlerts') !== false], function () {
+      var v = Store.get('goalAlerts') === false; Store.set('goalAlerts', v); this.querySelector('.val').textContent = gNames[v];
+    });
+    var teams = Follow.data().teams;
+    if (!teams.length) sA.appendChild(h('<div class="hint" style="padding:0 10px 6px">لسه مش متابع أي فريق. من شاشة الماتشات أو الجداول اضغط OK على فريقك.</div>'));
+    teams.forEach(function (t) {
+      var r = self.row(sA, t.name, 'إلغاء المتابعة', function () { Follow.toggleTeam(t, t.league); self.build(); });
+      r.insertBefore(h(U.logo(t.logo, t.name, 'mt-lg')), r.firstChild);
+    });
+    self.row(sA, 'انسى القنوات اللي اخترتها للدوريات', null, function () { Store.set('leagueChannel', {}); U.toast('اتمسحت، هسألك تاني لما يجي ماتش'); });
+    self.row(sA, 'جرّب شكل التنبيه', null, function () {
+      var now = new Date(Date.now() + 15 * 60000);
+      Follow.showAlert({ id: 'demo', league: 'eng.1', leagueName: 'الدوري الإنجليزي', date: now, tv: '', home: { name: 'Arsenal', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/359.png' }, away: { name: 'Chelsea', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/363.png' } }, 15);
+    });
+
+    /* Phone remote */
+    var sRm = self.section('ريموت الموبايل');
+    PhoneRemote.panel(sRm);
+
+    /* Ratings */
+    var sR = self.section('التقييمات أونلاين');
+    var tmdbF = App.field('مفتاح TMDB (مجاني من themoviedb.org)', Store.get('tmdbKey') || '', 'text', 'API Key (v3)');
+    var omdbF = App.field('مفتاح OMDb لتقييم IMDb (مجاني من omdbapi.com)', Store.get('omdbKey') || '', 'text', 'API Key');
+    tmdbF.input._onDone = function () { Store.set('tmdbKey', tmdbF.input.value.trim()); Ratings.clearCache(); Nav.focus(tmdbF.el); };
+    omdbF.input._onDone = function () { Store.set('omdbKey', omdbF.input.value.trim()); Ratings.clearCache(); Nav.focus(omdbF.el); };
+    sR.appendChild(tmdbF.el); sR.appendChild(omdbF.el);
+    sR.appendChild(h('<div class="hint" style="padding:0 10px 6px">من غير مفاتيح بيظهر تقييم سيرفر الاشتراك. مع TMDB بتظهر صور عريضة وقصة بالعربي، ومع OMDb تقييم IMDb وRotten Tomatoes.</div>'));
+
+    /* Player */
+    var s6 = self.section('المشغّل');
+    var p = Store.get('player');
+    var engNames = { auto: 'تلقائي (AVPlay لو متاح)', avplay: 'AVPlay (مشغّل سامسونج)', html5: 'HTML5' };
+    var fmtNames = { auto: 'تلقائي', ts: 'TS', m3u8: 'HLS (m3u8)' };
+    self.row(s6, 'نوع المشغّل', engNames[p.engine], function () {
+      var order = ['auto', 'avplay', 'html5'];
+      p.engine = order[(order.indexOf(p.engine) + 1) % order.length];
+      Store.set('player', p); this.querySelector('.val').textContent = engNames[p.engine];
+    });
+    self.row(s6, 'صيغة البث المباشر (Xtream)', fmtNames[p.liveFormat], function () {
+      var order = ['auto', 'ts', 'm3u8'];
+      p.liveFormat = order[(order.indexOf(p.liveFormat) + 1) % order.length];
+      Store.set('player', p); this.querySelector('.val').textContent = fmtNames[p.liveFormat];
+    });
+    var av = Player.hasAVPlay() ? 'متاح' : 'مش متاح هنا، هيستخدم HTML5';
+    self.row(s6, 'مشغّل سامسونج AVPlay', av, function () { });
+    self.row(s6, 'خدمة التطبيق (للأخبار والماتشات)', Net.proxy ? 'شغالة' : 'مش شغالة', function () {
+      Net.init().then(function () { U.toast(Net.proxy ? 'الخدمة شغالة' : 'الخدمة مش شغالة. اقفل التطبيق وافتحه تاني من TizenBrew.'); });
+    });
+
+    /* Reset */
+    var s7 = self.section('عام');
+    self.row(s7, 'رجّع كل الإعدادات للأصل', null, function () {
+      App.confirm('ده هيمسح الاشتراك والمفضلة وكل الإعدادات من التليفزيون. متأكد؟', function () {
+        Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
+      });
+    }, 'danger');
+    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.2 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
+    s7.appendChild(about);
+  },
+
+  editFeed: function (i) {
+    var self = this;
+    var feeds = Store.get('feeds');
+    var f = i >= 0 ? feeds[i] : { name: '', url: '' };
+    var nameF = App.field('اسم المصدر', f.name, 'text');
+    var urlF = App.field('رابط RSS', f.url, 'url', 'https://...');
+    var actions = [
+      { label: 'حفظ', primary: true, fn: function () {
+        var n = nameF.input.value.trim(), u = urlF.input.value.trim();
+        if (!n || !/^https?:\/\//i.test(u)) return U.toast('اكتب اسم ورابط يبدأ بـ http');
+        if (i >= 0) feeds[i] = { name: n, url: u }; else feeds.push({ name: n, url: u });
+        Store.set('feeds', feeds);
+        App.closeModal(); self.build();
+      } }
+    ];
+    if (i >= 0) actions.push({ label: 'حذف', fn: function () { feeds.splice(i, 1); Store.set('feeds', feeds); App.closeModal(); self.build(); } });
+    actions.push({ label: 'إلغاء', fn: function () { App.closeModal(); } });
+    App.modal({ title: i >= 0 ? 'تعديل مصدر' : 'مصدر أخبار جديد', body: [nameF.el, urlF.el], actions: actions, focus: nameF.el });
+  }
+};
