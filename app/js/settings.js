@@ -28,7 +28,7 @@ Screens.settings = {
   build: function () {
     var self = this;
     self.inner.innerHTML = '';
-    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.4.1 · الخدمة: ' + (Net.proxy ? 'شغالة' : 'مش شغالة لسه') + '</div>'));
+    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.4.2 · الخدمة: ' + (Net.proxy ? 'شغالة' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -264,6 +264,22 @@ Screens.settings = {
       var order = ['auto', 'ts', 'm3u8'];
       p.liveFormat = order[(order.indexOf(p.liveFormat) + 1) % order.length];
       Store.set('player', p); this.querySelector('.val').textContent = fmtNames[p.liveFormat];
+    });
+    var routeNames = { native: 'مشغّل التليفزيون العادي', mse: 'المشغّل الإضافي (MSE)', webaudio: 'Web Audio مع تعلية' };
+    self.row(s6, 'طريقة الصوت (اختبار الصوت بيختارها)', routeNames[AudioRoute.path()], function () {
+      var order = ['native', 'mse', 'webaudio'];
+      var nx = order[(order.indexOf(AudioRoute.path()) + 1) % order.length];
+      AudioRoute.setPath(nx);
+      this.querySelector('.val').textContent = routeNames[nx];
+      if (nx === 'webaudio' && !Net.proxy) U.toast('Web Audio محتاج خدمة التطبيق تكون شغالة');
+    });
+    var boostNames = { 1: 'من غير تعلية', 1.4: 'خفيفة', 1.8: 'متوسطة', 2.5: 'عالية', 3.5: 'عالية جدًا' };
+    self.row(s6, 'تعلية الصوت (مع Web Audio)', boostNames[AudioRoute.boost()] || AudioRoute.boost(), function () {
+      var order = [1, 1.4, 1.8, 2.5, 3.5];
+      var i = order.indexOf(AudioRoute.boost());
+      var nx = order[(i + 1) % order.length];
+      AudioRoute.setBoost(nx);
+      this.querySelector('.val').textContent = boostNames[nx];
     });
     var av = Player.hasAVPlay() ? 'متاح' : 'مش متاح هنا، هيستخدم HTML5';
     self.row(s6, 'مشغّل سامسونج AVPlay', av, function () { });

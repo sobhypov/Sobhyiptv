@@ -46,13 +46,18 @@ var Player = (function () {
     el = U.$('#player'); video = U.$('#vid'); overlay = U.$('#pl-overlay'); spinner = U.$('#pl-spinner');
     errBox = U.$('#pl-error'); numBox = U.$('#pl-number'); barEl = U.$('#pl-actions'); panelEl = U.$('#pl-panel');
     promptEl = U.$('#pl-prompt'); subEl = U.$('#pl-subtext'); sleepEl = U.$('#pl-sleep');
+    bindVideo(video);
+  }
+
+  function bindVideo(v) {
+    video = v;
     video.addEventListener('playing', function () { if (state.engine && state.engine !== 'avplay') onPlaying(); });
     video.addEventListener('waiting', function () { busy(true); });
     // Only a real error of the attempt that is running counts: some TVs fire an error late for the
     // source that was just removed, which used to skip every remaining way of playing at once.
     video.addEventListener('error', function () {
       var step = state.chain[state.attempt];
-      if (state.engine !== 'native' || !step || video.getAttribute('src') !== step.url) return;
+      if (state.engine !== 'native' || !step || video.getAttribute('src') !== (state.nativeSrc || step.url)) return;
       var e = video.error;
       fail('native error ' + (e ? e.code : '?') + (e && e.message ? ' ' + e.message : ''));
     });
@@ -147,6 +152,11 @@ var Player = (function () {
       // both formats there first; the script players come last.
       var ts = url.replace(/\.m3u8(\?|$)/i, '.ts$1'), hl = url.replace(/\.ts(\?|$)/i, '.m3u8$1');
       var first = pref === 'm3u8' ? hl : ts, second = pref === 'm3u8' ? ts : hl;
+      if (AudioRoute.path() === 'mse' && window.MediaSource) {
+        // On this TV the script players' sound reaches the speakers; the TV's own player's doesn't.
+        chain.push({ engine: 'mpegts', url: ts }, { engine: 'hls', url: hl }, { engine: 'native', url: first }, { engine: 'native', url: second });
+        return chain;
+      }
       if (hasAVPlay()) chain.push({ engine: 'avplay', url: first });
       chain.push({ engine: 'native', url: first }, { engine: 'native', url: second });
       if (hasAVPlay()) chain.push({ engine: 'avplay', url: second });
@@ -166,6 +176,7 @@ var Player = (function () {
 
   function teardown() {
     clearTimeout(state.watchdog);
+    state.nativeSrc = null;
     var av = avplay();
     if (state.engine === 'avplay' && av) {
       try { av.stop(); } catch (e) { /* ignore */ }
@@ -268,7 +279,11 @@ var Player = (function () {
     video.classList.remove('hidden');
     var path = url.split('?')[0].toLowerCase();
     if (/\.m3u8$/.test(path) && !video.canPlayType('application/vnd.apple.mpegurl') && !video.canPlayType('application/x-mpegURL')) return fail('no native hls');
-    video.src = url;
+    var r = AudioRoute.prepare(video, url, { playlist: /\.m3u8$/.test(path), bind: bindVideo });
+    video = r.el;
+    video.classList.remove('hidden');
+    state.nativeSrc = r.url;
+    video.src = r.url;
     var p = video.play();
     if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotSupportedError') fail('native ' + e.name); });
   }
@@ -279,6 +294,7 @@ var Player = (function () {
     loadScript('vendor/hls.min.js').then(function () {
       if (!window.Hls || !window.Hls.isSupported()) return fail('hls.js unsupported');
       video.classList.remove('hidden');
+      AudioRoute.prepare(video, url, { mse: true });
       var hls = new window.Hls({ enableWorker: true, maxBufferLength: 30, backBufferLength: 30 });
       state.hls = hls;
       hls.on(window.Hls.Events.ERROR, function (ev, data) { if (data && data.fatal) fail('hls ' + data.type + ' ' + data.details); });
@@ -295,6 +311,7 @@ var Player = (function () {
       var m = window.mpegts;
       if (!m || !m.getFeatureList().mseLivePlayback) return fail('mpegts unsupported');
       video.classList.remove('hidden');
+      AudioRoute.prepare(video, url, { mse: true });
       var p = m.createPlayer({ type: 'mpegts', isLive: state.kind === 'live', url: Net.proxy ? Net.url(url) : url }, { enableWorker: true });
       state.mpegts = p;
       p.on(m.Events.ERROR, function (t, d) { fail('mpegts ' + t + ' ' + d); });

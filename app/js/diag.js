@@ -130,71 +130,110 @@ var Diag = (function () {
     });
   }
 
-  /* Sound test the viewer answers: a tone made by the page, then a music file, then a channel. */
+  /* Sound test the viewer answers. Each way of playing sound is tried in turn, and the first one
+     that comes out loud from the TV's speakers (or the JBL / sound bar) is saved for all playback. */
   function ask(q) {
     return new Promise(function (resolve) {
-      App.modal({ title: q, actions: [
-        { label: 'أيوه، سامع', primary: true, fn: function () { App.closeModal(); resolve(true); } },
-        { label: 'لأ، مفيش صوت', fn: function () { App.closeModal(); resolve(false); } }] });
+      App.modal({ title: q, html: '<div class="hint">قارن بصوت أي قناة عادية على التليفزيون، وجرّب تعلّي من الريموت.</div>', actions: [
+        { label: 'أيوه، عالي وبيعلى', primary: true, fn: function () { App.closeModal(); resolve(true); } },
+        { label: 'واطي أو مش سامع', fn: function () { App.closeModal(); resolve(false); } }] });
     });
   }
   function tone() {
     return new Promise(function (resolve) {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return resolve('مفيش Web Audio');
+      var ctx = AudioRoute.ac();
+      if (!ctx) return resolve('مفيش Web Audio');
       try {
-        var ctx = new AC();
-        var go = function () {
-          var o = ctx.createOscillator(), g = ctx.createGain();
-          o.frequency.value = 660; g.gain.value = 0.25;
-          o.connect(g); g.connect(ctx.destination); o.start();
-          setTimeout(function () { o.stop(); ctx.close && ctx.close(); resolve('حالة الصوت: ' + ctx.state); }, 1800);
-        };
-        if (ctx.resume) ctx.resume().then(go, go); else go();
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 520; g.gain.value = 0.7;
+        o.connect(g); g.connect(ctx.destination); o.start();
+        setTimeout(function () { o.stop(); resolve('حالة الصوت: ' + ctx.state); }, 2500);
       } catch (e) { resolve('خطأ ' + (e && e.message)); }
     });
   }
-  function playFor(url, kind, ms) {
+  function holder(kind) {
+    var m = document.createElement(kind);
+    m.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01';
+    document.body.appendChild(m);
+    return m;
+  }
+  function finish(m, ms, extra) {
     return new Promise(function (resolve) {
-      var m = document.createElement(kind);
-      m.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01';
-      document.body.appendChild(m);
-      m.muted = false; m.volume = 1; m.src = url;
-      var p = m.play(); var err = '';
+      var err = '';
+      var p = m.play();
       if (p && p.catch) p.catch(function (e) { err = e && e.name || 'error'; });
+      var peak = 0;
+      var t = setInterval(function () { var l = AudioRoute.level(m); if (l > peak) peak = l; }, 200);
       setTimeout(function () {
-        var info = 'وقت ' + (m.currentTime || 0).toFixed(1) + 'ث · مكتوم: ' + (m.muted ? 'أيوه' : 'لأ') + ' · الصوت ' + m.volume + (typeof m.webkitAudioDecodedByteCount === 'number' ? ' · بايتات صوت ' + m.webkitAudioDecodedByteCount : '') + (err ? ' · ' + err : '') + (m.error ? ' · خطأ ' + m.error.code : '');
+        clearInterval(t);
+        var info = 'وقت ' + (m.currentTime || 0).toFixed(1) + 'ث' + (typeof m.webkitAudioDecodedByteCount === 'number' ? ' · بايتات صوت ' + m.webkitAudioDecodedByteCount : '') +
+          (m._route ? ' · مستوى ' + peak.toFixed(2) : '') + (err ? ' · ' + err : '') + (m.error ? ' · خطأ ' + m.error.code : '') + (extra ? ' · ' + extra() : '');
         try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) { /* ignore */ }
         if (m.parentNode) m.parentNode.removeChild(m);
         resolve(info);
       }, ms);
     });
   }
+  function playNative(url) { var m = holder('audio'); m.src = url; return finish(m, 6000); }
+  function playWebAudio(url) {
+    var m = holder('audio');
+    m.crossOrigin = 'anonymous';
+    if (!AudioRoute.attach(m)) { m.parentNode.removeChild(m); return Promise.resolve('Web Audio مش متاح'); }
+    m.src = Net.media(url);
+    return finish(m, 6000);
+  }
+  function playMse(url) {
+    if (!window.MediaSource || !MediaSource.isTypeSupported('audio/mpeg')) return Promise.resolve('MSE مش متاح');
+    return fetch(Net.media(url), { headers: { Range: 'bytes=0-1500000' } }).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+      var m = holder('audio');
+      var ms = new MediaSource();
+      m.src = URL.createObjectURL(ms);
+      ms.addEventListener('sourceopen', function () {
+        try { var sb = ms.addSourceBuffer('audio/mpeg'); sb.appendBuffer(buf); } catch (e) { /* ignore */ }
+      });
+      return finish(m, 6000);
+    }, function (e) { return 'تحميل فشل ' + (e && e.message); });
+  }
   function soundTest(list, draw) {
     function add(r) { list.push(r); draw(list); }
-    add({ section: 'اختبار الصوت (إنت بتقول سمعت ولا لأ)' });
+    var res = {};
+    add({ section: 'اختبار الصوت (طالع عالي من السماعات ولا لأ)' });
     if (typeof Radio !== 'undefined') Radio.stop();
-    return tone().then(function (info) { return ask('سمعت نغمة دلوقتي؟').then(function (y) { add({ name: 'نغمة من التطبيق', ok: y, why: info }); }); })
-      .then(function () { U.toast('هشغّل موسيقى تجريبية 6 ثواني…'); return playFor(TESTS.mp3, 'audio', 6000); })
-      .then(function (info) { return ask('سمعت موسيقى؟').then(function (y) { add({ name: 'ملف صوت MP3', ok: y, why: info }); }); })
-      .then(function () {
-        if (!IPTV.hasSub() || !IPTV.isXtream() || !IPTV.live) return;
-        var ch = (IPTV.live.channels || []).filter(function (c) { return c.streamId; })[0];
-        if (!ch) return;
-        U.toast('هشغّل ' + ch.name + ' 8 ثواني من غير صورة…');
-        var base = IPTV.liveUrl(ch.streamId).replace(/\.(ts|m3u8)$/i, '');
-        return playFor(base + '.ts', 'video', 8000).then(function (info) {
-          return ask('سمعت صوت القناة؟').then(function (y) { add({ name: 'صوت ' + ch.name, ok: y, why: info }); });
+    if (typeof Trailer !== 'undefined') Trailer.silence();
+    function step(key, name, run, q) {
+      return function () {
+        U.toast('بجرّب: ' + name + ' (6 ثواني)…');
+        return run().then(function (info) {
+          return ask(q).then(function (y) { res[key] = y; add({ name: name, ok: y, why: info }); });
         });
-      })
-      .then(function () { share(list); });
+      };
+    }
+    var chain = Promise.resolve()
+      .then(step('native', 'موسيقى بمشغّل التليفزيون العادي', function () { return playNative(TESTS.mp3); }, 'الموسيقى دي طالعة عالية من السماعات؟'))
+      .then(step('tone', 'نغمة من Web Audio', tone, 'النغمة دي طالعة عالية من السماعات؟'));
+    if (Net.proxy) {
+      chain = chain
+        .then(step('webaudio', 'موسيقى عن طريق Web Audio', function () { return playWebAudio(TESTS.mp3); }, 'الموسيقى المرة دي طالعة عالية من السماعات؟'))
+        .then(step('mse', 'موسيقى بالمشغّل الإضافي (MSE)', function () { return playMse(TESTS.mp3); }, 'والمرة دي؟ طالعة عالية من السماعات؟'));
+    }
+    return chain.then(function () {
+      var pick = res.native ? 'native' : res.mse ? 'mse' : res.webaudio ? 'webaudio' : res.tone && Net.proxy ? 'webaudio' : '';
+      var names = { native: 'مشغّل التليفزيون العادي', mse: 'المشغّل الإضافي (MSE)', webaudio: 'Web Audio مع تعلية' };
+      if (pick) {
+        AudioRoute.setPath(pick);
+        add({ name: 'طريقة الصوت اللي اتحفظت', ok: true, why: names[pick] + '. كل القنوات والأفلام والراديو هيشتغلوا بيها.' });
+      } else {
+        add({ name: 'طريقة الصوت', ok: false, why: Net.proxy ? 'ولا طريقة طلعت عالية. ابعت صورة الشاشة دي.' : 'خدمة التطبيق مش شغالة، فمقدرتش أجرّب الطرق التانية.' });
+      }
+      share(list);
+    });
   }
 
   function share(list) {
     if (!Net.proxy) return;
     try {
       fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: Date.now(), app: '2.4.1', items: list }) }).catch(function () {});
+        body: JSON.stringify({ at: Date.now(), app: '2.4.2', items: list }) }).catch(function () {});
     } catch (e) { /* ignore */ }
   }
 

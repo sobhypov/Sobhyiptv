@@ -51,14 +51,17 @@ var Radio = (function () {
   }
 
   function el() {
-    if (!audio) {
-      audio = document.getElementById('radio-audio');
+    if (!audio) bindAudio(document.getElementById('radio-audio'));
+    return audio;
+  }
+  function bindAudio(a) {
+    audio = a;
+    {
       audio.addEventListener('playing', function () { live = true; clearTimeout(dog); try { audio.muted = false; audio.volume = 1; } catch (e) { /* ignore */ } ui(); });
       audio.addEventListener('pause', function () { live = false; ui(); });
       audio.addEventListener('waiting', function () { live = false; ui(); });
       audio.addEventListener('error', function () { if (cur && audio.getAttribute('src')) next('error ' + (audio.error ? audio.error.code : '')); });
     }
-    return audio;
   }
 
   /* The ways to reach one station: its resolved address, its listed address, and the plain-http
@@ -78,7 +81,9 @@ var Radio = (function () {
     var u = cands.shift();
     if (!u) { U.toast('الإذاعة دي مش شغالة دلوقتي، جرّب غيرها'); stop(); return; }
     live = false;
-    a.src = u;
+    var r = AudioRoute.prepare(a, u, { bind: bindAudio });
+    a = r.el;
+    a.src = r.url;
     a.volume = 1;
     a.muted = false;
     a.play().catch(function (e) { if (e && e.name === 'NotSupportedError') next('not supported'); });

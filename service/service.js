@@ -18,7 +18,7 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '1.6.0';
+var VERSION = '1.7.0';
 var STARTED = Date.now();
 var PROXY_PORT = 8085;
 var SETUP_PORT = 8086;
@@ -88,7 +88,7 @@ function isHttpUrl(u) {
   return typeof u === 'string' && /^https?:\/\//i.test(u);
 }
 
-function request(target, redirectsLeft, cb) {
+function request(target, redirectsLeft, cb, extra) {
   var opts;
   try { opts = urlLib.parse(target); } catch (e) { return cb(e); }
   if (opts.protocol !== 'http:' && opts.protocol !== 'https:') return cb(new Error('bad protocol'));
@@ -98,13 +98,14 @@ function request(target, redirectsLeft, cb) {
     'Accept': '*/*',
     'Accept-Encoding': 'gzip, deflate'
   };
+  if (extra) Object.keys(extra).forEach(function (k) { opts.headers[k] = extra[k]; });
   var lib = opts.protocol === 'https:' ? https : http;
   var req = lib.request(opts, function (resp) {
     var code = resp.statusCode;
     if (code >= 300 && code < 400 && resp.headers.location && redirectsLeft > 0) {
       resp.resume();
       var next = urlLib.resolve(target, resp.headers.location);
-      return request(next, redirectsLeft - 1, cb);
+      return request(next, redirectsLeft - 1, cb, extra);
     }
     cb(null, resp, target);
   });
@@ -167,6 +168,30 @@ function handleProxy(req, res, q) {
     stream.pipe(res);
     req.on('close', function () { try { resp.destroy(); } catch (e) { /* ignore */ } });
   });
+}
+
+/*
+ * /media: passes a video or audio stream through unchanged, with seeking (Range) and a header that
+ * lets the app run the sound through its volume booster. Media with no such header can be played,
+ * but the TV gives the app silence if it tries to boost it.
+ */
+function handleMedia(req, res, q) {
+  var target = q.url;
+  if (!isHttpUrl(target)) return sendJson(req, res, 400, { error: 'bad url' });
+  var extra = { 'Accept-Encoding': 'identity' };
+  if (req.headers.range) extra.Range = req.headers.range;
+  request(target, 5, function (err, resp, finalUrl) {
+    if (err) return sendJson(req, res, 502, { error: String(err && err.message || err) });
+    var h = corsHeaders(req);
+    h['Cache-Control'] = 'no-store';
+    ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(function (k) { if (resp.headers[k]) h[k] = resp.headers[k]; });
+    if (!h['content-type']) h['content-type'] = 'application/octet-stream';
+    if (h['Access-Control-Allow-Origin']) h['Access-Control-Expose-Headers'] = 'Content-Length, Content-Range, Accept-Ranges';
+    res.writeHead(resp.statusCode, h);
+    resp.on('error', function () { try { res.end(); } catch (e) { /* ignore */ } });
+    resp.pipe(res);
+    req.on('close', function () { try { resp.destroy(); } catch (e) { /* ignore */ } });
+  }, extra);
 }
 
 /*
@@ -388,6 +413,8 @@ var proxyServer = http.createServer(function (req, res) {
       sendJson(req, res, 200, { ok: true, version: VERSION });
       if (String(q.from || '') !== VERSION) setTimeout(function () { try { proxyServer.close(); setupServer.close(); } catch (e) { /* ignore */ } }, 100);
       return;
+    case '/media':
+      return handleMedia(req, res, q);
     case '/proxy':
       return handleProxy(req, res, q);
     case '/json-top':

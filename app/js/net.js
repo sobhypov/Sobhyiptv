@@ -112,6 +112,8 @@ var Net = (function () {
     return api.proxy + '/proxy?' + (rewrite ? 'rw=1&' : '') + 'url=' + encodeURIComponent(u);
   };
 
+  api.media = function (u) { return api.proxy ? api.proxy + '/media?url=' + encodeURIComponent(u) : ''; };
+
   function get(url, ms) {
     return tfetch(url, ms).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);

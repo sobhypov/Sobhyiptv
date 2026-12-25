@@ -257,6 +257,16 @@ var App = (function () {
     clock();
     setInterval(clock, 10000);
     document.addEventListener('keydown', onKey);
+    // Leaving the app (Home, another app): stop what plays, so the subscription's single connection
+    // is free when the app opens again, and nothing plays unseen.
+    var leave = function () {
+      try { if (Player.isOpen()) Player.close(); } catch (e) { /* ignore */ }
+      try { if (Radio.playing() || Radio.loading()) Radio.stop(); } catch (e) { /* ignore */ }
+      try { Trailer.silence(); } catch (e) { /* ignore */ }
+    };
+    document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); });
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('beforeunload', leave);
     Net.init().then(function () {
       api.go('home');
       ticker();
