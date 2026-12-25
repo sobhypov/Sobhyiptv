@@ -18,7 +18,7 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '1.8.0';
+var VERSION = '1.9.0';
 var STARTED = Date.now();
 var PROXY_PORT = 8085;
 var SETUP_PORT = 8086;
