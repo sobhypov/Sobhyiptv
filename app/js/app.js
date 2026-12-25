@@ -1,6 +1,6 @@
 /* App shell: sidebar, routing, remote keys, clock, news ticker, dialogs. */
 var App = (function () {
-  var order = ['home', 'search', 'live', 'matches', 'tables', 'vod', 'series', 'library', 'free', 'radio', 'news', 'favorites', 'settings'];
+  var order = ['home', 'live', 'vod', 'series', 'library', 'matches', 'tables', 'favorites', 'search', 'radio', 'news', 'free', 'settings'];
   var cur = null, curName = null;
   var api = {};
   var backArmed = 0;

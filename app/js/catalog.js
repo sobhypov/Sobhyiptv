@@ -55,7 +55,7 @@ var Catalog = (function () {
         }),
         series: r[1].map(function (s) {
           var bd = Array.isArray(s.backdrop_path) ? s.backdrop_path[0] : s.backdrop_path;
-          return { type: 'series', id: s.series_id, name: s.name, logo: s.cover || '', plot: s.plot || '', rating: s.rating, year: s.releaseDate || '', genre: s.genre || '', backdrop: bd || '', added: Number(s.last_modified) || 0, tmdb: s.tmdb || null };
+          return { type: 'series', id: s.series_id, name: s.name, logo: s.cover || '', plot: s.plot || '', rating: s.rating, year: s.releaseDate || '', genre: s.genre || '', backdrop: bd || '', added: Number(s.last_modified) || 0, tmdb: s.tmdb || null, cat: s.category_id };
         })
       };
       return cache;

@@ -102,13 +102,14 @@ var Player = (function () {
     overlay.classList.remove('off');
     clearTimeout(state.overlayTimer);
     if (state.bar || state.panel) return;
+    if (isVodLike() && isPaused()) return; // paused: the controls stay
     state.overlayTimer = setTimeout(function () { overlay.classList.add('off'); }, ms || 5000);
   }
 
   function hints() {
     var h = state.kind === 'live'
       ? 'OK القائمة · فوق/تحت أو CH +/- تغيير القناة · الأرقام لرقم القناة · <span class="key y">أصفر</span> مفضلة · رجوع للخروج'
-      : 'OK القائمة · يمين/شمال تقديم وترجيع (اضغط تاني يسرّع) · ▶❚❚ إيقاف مؤقت · رجوع للخروج';
+      : 'OK إيقاف وتشغيل · يمين/شمال تقديم وترجيع (اضغط تاني يسرّع) · تحت القائمة · رجوع للخروج';
     U.$('#pl-hints').innerHTML = h;
   }
 
@@ -126,6 +127,8 @@ var Player = (function () {
     else logo.style.visibility = 'hidden';
     U.$('#pl-epg').innerHTML = '';
     U.$('#pl-progress').classList.toggle('hidden', !isVodLike());
+    U.$('#pl-transport').classList.toggle('hidden', !isVodLike());
+    el.classList.toggle('vod', isVodLike());
     hints();
     if (state.kind === 'live' && it.streamId && IPTV.isXtream()) {
       var token = ++state.epgToken;
@@ -345,6 +348,7 @@ var Player = (function () {
     state.lastSeek = now;
     seekTo(times().cur + dir * state.seekStep);
     showOverlay(3000);
+    hit(dir > 0 ? 'ff' : 'rw', state.seekStep);
     var si = U.$('#pl-seekinfo');
     if (si) si.textContent = (dir > 0 ? '+' : '−') + state.seekStep + ' ث';
   }
@@ -665,12 +669,23 @@ var Player = (function () {
     return video.paused && state.playing;
   }
 
+  // Flashes a transport button, as on an iPhone; the seek buttons show how far one press goes.
+  function hit(a, secs) {
+    var b = U.$('#pl-transport .pt-b[data-a="' + a + '"]');
+    if (!b) return;
+    if (secs) { var t = b.querySelector('b'); if (t) t.textContent = secs >= 60 ? Math.round(secs / 60) + 'د' : secs; }
+    b.classList.add('hit');
+    clearTimeout(b._t);
+    b._t = setTimeout(function () { b.classList.remove('hit'); var t = b.querySelector('b'); if (t) t.textContent = '10'; }, 450);
+  }
+
   function togglePause() {
     var av = avplay();
     if (state.engine === 'avplay' && av) {
       try { if (av.getState() === 'PLAYING') av.pause(); else av.play(); } catch (e) { /* ignore */ }
     } else if (video.paused) video.play(); else video.pause();
     el.classList.toggle('paused', isPaused());
+    hit('pp');
     showOverlay(4000);
   }
 
@@ -728,11 +743,12 @@ var Player = (function () {
       case KEY.DOWN: case KEY.CHDOWN: case KEY.PGDOWN: if (state.kind === 'live') zap(-1); else openBar(); return true;
       case KEY.RIGHT: seek(1); return true;
       case KEY.LEFT: seek(-1); return true;
-      case KEY.FF: seekTo(times().cur + 60); showOverlay(3000); return true;
-      case KEY.RW: seekTo(times().cur - 60); showOverlay(3000); return true;
+      case KEY.FF: seekTo(times().cur + 60); showOverlay(3000); hit('ff', 60); return true;
+      case KEY.RW: seekTo(times().cur - 60); showOverlay(3000); hit('rw', 60); return true;
       case KEY.PLAYPAUSE: case KEY.PLAY: case KEY.PAUSE: togglePause(); return true;
       case KEY.PRECH: previousChannel(); return true;
-      case KEY.ENTER: case KEY.TOOLS: fillInfo(); openBar(); return true;
+      case KEY.ENTER: if (isVodLike()) { togglePause(); return true; } fillInfo(); openBar(); return true;
+      case KEY.TOOLS: fillInfo(); openBar(); return true;
       case KEY.YELLOW: if (state.kind === 'live') toggleFav(); return true;
       case KEY.INFO: fillInfo(); showOverlay(8000); return true;
     }

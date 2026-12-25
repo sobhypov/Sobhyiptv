@@ -237,9 +237,12 @@ var IPTV = (function () {
 
   api.loadVod = function (catId) {
     return xapi('get_vod_streams', '&category_id=' + encodeURIComponent(catId)).then(function (list) {
-      return (list || []).map(function (v) {
+      var out = (list || []).map(function (v) {
         return { id: v.stream_id, name: v.name, logo: v.stream_icon || '', ext: v.container_extension || 'mp4', rating: v.rating || '', added: Number(v.added) || 0, tmdb: v.tmdb || null, cat: catId };
       });
+      // Newest first.
+      out.sort(function (a, b) { return b.added - a.added; });
+      return out;
     });
   };
 
@@ -257,10 +260,13 @@ var IPTV = (function () {
 
   api.loadSeries = function (catId) {
     return xapi('get_series', '&category_id=' + encodeURIComponent(catId)).then(function (list) {
-      return (list || []).map(function (s) {
+      var out = (list || []).map(function (s) {
         var bd = Array.isArray(s.backdrop_path) ? s.backdrop_path[0] : s.backdrop_path;
-        return { id: s.series_id, name: s.name, logo: s.cover || '', plot: s.plot || '', rating: s.rating || '', year: s.releaseDate || s.release_date || '', backdrop: bd || '', genre: s.genre || '', tmdb: s.tmdb || null };
+        return { id: s.series_id, name: s.name, logo: s.cover || '', plot: s.plot || '', rating: s.rating || '', year: s.releaseDate || s.release_date || '', backdrop: bd || '', genre: s.genre || '', tmdb: s.tmdb || null, added: Number(s.last_modified) || 0 };
       });
+      // Newest (or most recently updated with a new episode) first.
+      out.sort(function (a, b) { return b.added - a.added; });
+      return out;
     });
   };
 

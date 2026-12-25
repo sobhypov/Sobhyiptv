@@ -100,9 +100,37 @@ Screens.home = {
     };
   },
 
+  /* The last home screen is kept on the TV, so the app opens on it at once and then refreshes. */
+  readLast: function () {
+    try {
+      var raw = localStorage.getItem('sobhy_home_last');
+      if (!raw) return null;
+      var d = JSON.parse(raw, function (k, v) { return typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) ? new Date(v) : v; });
+      if (!d || Date.now() - d.at > 3 * 86400000) return null;
+      // Matches and news from an old visit would mislead; keep only the slow parts.
+      d.data.matches = []; d.data.onnow = []; if (Date.now() - d.at > 3 * 3600000) d.data.news = [];
+      return d.data;
+    } catch (e) { return null; }
+  },
+  saveLast: function (data) {
+    try { localStorage.setItem('sobhy_home_last', JSON.stringify({ at: Date.now(), data: data })); } catch (e) { /* full */ }
+  },
+  // Rebuilding moves the focus, so do it only while the viewer is still at the top.
+  canRebuild: function () {
+    var c = Nav.current();
+    return !c || !c.isConnected || c.classList.contains('nav-item') || (this.hero && this.hero.el.contains(c));
+  },
+
   load: function (force) {
     var self = this;
     var today = new Date();
+    var start = force ? null : (self.data || self.readLast());
+    if (start) {
+      self.data = start;
+      self.hero.setSlides(self.buildSlides());
+      self.buildRails();
+    }
+    var shown = !!start;
     Promise.all([
       Catalog.load(force).catch(function () { return { movies: [], series: [] }; }),
       Matches.load(today).catch(function () { return []; }),
@@ -111,10 +139,14 @@ Screens.home = {
       within(self.onNow(), 8000, []),
       within(Picks.today(), 9000, [])
     ]).then(function (r) {
+      var fresh = { cat: r[0], matches: r[1], news: r[2], daily: r[3], onnow: r[4], picks: r[5] };
+      self.saveLast(fresh);
       if (!self.hero || !self.hero.el.isConnected) return;
-      self.data = { cat: r[0], matches: r[1], news: r[2], daily: r[3], onnow: r[4], picks: r[5] };
-      self.hero.setSlides(self.buildSlides());
-      self.buildRails();
+      self.data = fresh;
+      if (!shown || self.canRebuild()) {
+        self.hero.setSlides(self.buildSlides());
+        self.buildRails();
+      }
     });
   },
 
@@ -214,7 +246,7 @@ Screens.home = {
         onSelect: function (o, i, c) { Player.play(o.ch, { kind: 'live', onClose: function () { Nav.focus(c); } }); } },
       more: { kind: 'shortcut', title: 'استكشف', items: [
         { ic: 'search', name: 'بحث ذكي', sub: 'قنوات وأفلام ومسلسلات', go: 'search' },
-        { ic: 'trophy', name: 'المكتبات', sub: 'أكشن · رعب · الأعلى تقييماً', go: 'library' },
+        { ic: 'trophy', name: 'المكتبات', sub: 'أكشن · عربي · كوميدي · رعب · وأكتر', go: 'library' },
         { ic: 'table', name: 'جداول الدوريات', sub: 'الترتيب والهدافين', go: 'tables' },
         { ic: 'star', name: 'وضع الأطفال', sub: 'كرتون وقنوات أطفال بس', kids: true },
         { ic: 'radio', name: 'الراديو', sub: 'القرآن الكريم وإذاعات مصر', go: 'radio' },

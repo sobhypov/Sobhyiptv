@@ -5,6 +5,15 @@
  */
 var Net = (function () {
   var PROXY = 'http://127.0.0.1:8085';
+  /* An old copy of the service from an earlier launch can hold 8085 and not step down; a new copy
+     then takes 8095. Ask both, and use the newest. */
+  var PROXIES = ['http://127.0.0.1:8085', 'http://127.0.0.1:8095'];
+  var WANT = '1.8.0';
+  function newer(a, b) {
+    var x = String(a || '0').split('.'), y = String(b || '0').split('.');
+    for (var i = 0; i < 3; i++) { var d = (Number(x[i]) || 0) - (Number(y[i]) || 0); if (d) return d > 0; }
+    return false;
+  }
   var api = { proxy: null };
 
   function tfetch(url, ms) {
@@ -32,16 +41,29 @@ var Net = (function () {
      as soon as it answers. */
   var listeners = [], tries = 0, pinging = false;
   api.status = { service: 'checking', version: '', since: 0, tries: 0 };
+  function pingOne(base, ms) {
+    return tfetch(base + '/ping', ms || 2500).then(function (r) { return r.json(); }).then(function (j) {
+      return j && j.ok ? { base: base, version: j.version || '0' } : null;
+    }, function () { return null; });
+  }
   function ping(ms) {
-    return tfetch(PROXY + '/ping', ms || 2500).then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.ok) {
-        var was = api.proxy;
-        api.proxy = PROXY;
-        api.status.service = 'on'; api.status.version = j.version || ''; api.status.since = api.status.since || Date.now();
-        if (!was) listeners.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
-        return true;
+    return Promise.all(PROXIES.map(function (b) { return pingOne(b, ms); })).then(function (r) {
+      var best = null;
+      r.forEach(function (x) { if (x && (!best || newer(x.version, best.version))) best = x; });
+      if (!best) throw new Error('bad ping');
+      var was = api.proxy;
+      api.proxy = best.base;
+      api.status.service = 'on'; api.status.version = best.version; api.status.port = best.base.slice(-4);
+      api.status.since = api.status.since || Date.now();
+      if (!was) listeners.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+      // An old service answered: ask TizenBrew for this version's service and look again shortly.
+      if (newer(WANT, best.version) && !api.status.upgrading) {
+        api.status.upgrading = true;
+        api.kickService();
+        var n = 0;
+        (function again() { if (++n > 12) return; setTimeout(function () { ping(2500).then(function () { if (newer(WANT, api.status.version)) again(); }, again); }, 4000); })();
       }
-      throw new Error('bad ping');
+      return true;
     });
   }
   function loop() {

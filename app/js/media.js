@@ -77,6 +77,26 @@ function mediaBrowser(root, cfg) {
   };
 }
 
+/* What came in the last few days: a "الجديد" category on top, and a "جديد" mark on every category
+   that got something new. Taken from the newest titles the home screen already knows. */
+var NEW_DAYS = 4;
+function markNew(list) {
+  var now = Date.now() / 1000;
+  list.forEach(function (it) { it.isNew = it.added && now - it.added < NEW_DAYS * 86400; });
+  return list;
+}
+function withNew(cats, kind) {
+  return within(Catalog.load(false), 6000, { movies: [], series: [] }).then(function (cat) {
+    var fresh = markNew((cat[kind] || []).slice()).filter(function (x) { return x.isNew; });
+    if (!fresh.length) return cats;
+    var ids = {};
+    fresh.forEach(function (x) { if (x.cat != null) ids[String(x.cat)] = 1; });
+    var out = cats.map(function (c) { var o = Object.assign({}, c); o.isNew = !!ids[String(c.id)]; return o; });
+    out.unshift({ id: '__new', name: kind === 'series' ? 'الجديد (حلقات ومسلسلات)' : 'الجديد', isNew: true, items: fresh });
+    return out;
+  });
+}
+
 Screens.vod = {
   title: 'أفلام', icon: 'film',
   mount: function (root) {
@@ -85,12 +105,17 @@ Screens.vod = {
     if (!IPTV.isXtream()) return noSubPanel(root, 'الأفلام بتشتغل مع اشتراك Xtream بس. لو رابط M3U فيه أفلام هتلاقيها في القنوات.');
     self.ui = mediaBrowser(root, {
       type: 'movie', catTitle: 'تصنيفات الأفلام',
-      load: function (cat) { return IPTV.loadVod(cat.id).then(function (l) { return l.map(function (x) { x.type = 'movie'; return x; }); }); },
+      load: function (cat) {
+        if (cat.id === '__new') return Promise.resolve(cat.items);
+        return IPTV.loadVod(cat.id).then(function (l) { return markNew(l.map(function (x) { x.type = 'movie'; return x; })); });
+      },
       hint: 'OK للتفاصيل والإعلان',
       onSelect: function (it) { Trailer.stopStage(); Details.open(it, self.ui.grid.el); }
     });
     U.loading(true);
-    IPTV.loadVodCats().then(function (c) { self.ui.cats.setItems(Parental.filter(c), 0); Nav.focus(self.ui.cats.el); }, function (e) { U.toast(e.message); }).then(function () { U.loading(false); });
+    IPTV.loadVodCats().then(function (c) {
+      return withNew(Parental.filter(c), 'movies').then(function (cats) { self.ui.cats.setItems(cats, 0); Nav.focus(self.ui.cats.el); });
+    }, function (e) { U.toast(e.message); }).then(function () { U.loading(false); });
   },
   unmount: function () { if (this.ui) this.ui.destroy(); this.ui = null; },
   back: function () {
@@ -118,7 +143,8 @@ Screens.series = {
     self.ui = mediaBrowser(self.root, {
       type: 'series', catTitle: 'تصنيفات المسلسلات', hint: 'OK للمواسم والحلقات',
       load: function (cat) {
-        return IPTV.loadSeries(cat.id).then(function (l) { return l.map(function (x) { x.type = 'series'; return x; }); });
+        if (cat.id === '__new') return Promise.resolve(cat.items);
+        return IPTV.loadSeries(cat.id).then(function (l) { return markNew(l.map(function (x) { x.type = 'series'; return x; })); });
       },
       onSelect: function (it) {
         self.lastPos = { catIndex: self.ui.cats.index, item: self.ui.grid.index };
@@ -126,8 +152,8 @@ Screens.series = {
       }
     });
     U.loading(true);
-    IPTV.loadSeriesCats().then(function (c) {
-      self.ui.cats.setItems(Parental.filter(c), restore ? restore.catIndex : 0);
+    IPTV.loadSeriesCats().then(function (c) { return withNew(Parental.filter(c), 'series'); }).then(function (c) {
+      self.ui.cats.setItems(c, restore ? restore.catIndex : 0);
       Nav.focus(self.ui.cats.el);
       if (restore) {
         var tries = 0;

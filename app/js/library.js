@@ -8,9 +8,18 @@
 var Library = (function () {
   var LIBS = [
     { id: 'top', name: 'الأعلى تقييماً', icon: 'trophy', re: null, tmdb: 'top' },
-    { id: 'action', name: 'أكشن', icon: 'film', re: /action|أكشن|اكشن|حركة|مغامر|adventure|\bwar\b|حرب|crime|جريمة/i, tmdb: 28 },
-    { id: 'horror', name: 'رعب', icon: 'moon', re: /horror|رعب|scary|مرعب|thriller|إثارة|اثارة|suspense|تشويق/i, tmdb: 27 }
+    { id: 'action', name: 'أكشن', icon: 'film', re: /action|أكشن|اكشن|حركة|مغامر|adventure|\bwar\b|حرب/i, tmdb: 28 },
+    { id: 'horror', name: 'رعب', icon: 'moon', re: /horror|رعب|scary|مرعب|thriller|إثارة|اثارة|suspense|تشويق/i, tmdb: 27 },
+    { id: 'arabic', name: 'أفلام عربي', icon: 'film', re: /arab|عرب|مصر|egypt|خليج|سعود|لبنان|سوري|مغرب|افلام عربي/i, tmdb: 'lang:ar' },
+    { id: 'comedy', name: 'كوميدي', icon: 'film', re: /comedy|كوميد|كوميدي|ضحك/i, tmdb: 35 },
+    { id: 'drama', name: 'دراما', icon: 'film', re: /drama|دراما/i, tmdb: 18 },
+    { id: 'crime', name: 'جريمة', icon: 'film', re: /crime|جريم|بوليس|mafia|مافيا|gangster/i, tmdb: 80 },
+    { id: 'scifi', name: 'خيال علمي', icon: 'film', re: /sci-?fi|science|خيال|fantasy|فانتازيا/i, tmdb: 878 },
+    { id: 'family', name: 'عيلة وكرتون', icon: 'film', re: /kids|family|animation|anime|cartoon|كرتون|أطفال|اطفال|عائل|انمي|أنمي|رسوم/i, tmdb: '16|10751' },
+    { id: 'romance', name: 'رومانسي', icon: 'film', re: /romance|romantic|رومانس|رومانسي|حب/i, tmdb: 10749 },
+    { id: 'docs', name: 'وثائقي', icon: 'film', re: /docu|وثائق|وثائقي/i, tmdb: 99 }
   ];
+  var LS = 'sobhy_lib_';
   var cache = {};
 
   /* Weighted score. v = number of votes, R = average out of 10. */
@@ -44,8 +53,9 @@ var Library = (function () {
     if (!key || !Net.proxy) return Promise.resolve([]);
     var base = 'https://api.themoviedb.org/3/';
     var pages = [1, 2, 3, 4, 5].map(function (p) {
-      var u = lib.tmdb === 'top' ? base + 'movie/top_rated?api_key=' + encodeURIComponent(key) + '&page=' + p
-        : base + 'discover/movie?api_key=' + encodeURIComponent(key) + '&with_genres=' + lib.tmdb + '&sort_by=vote_count.desc&page=' + p;
+      var t = String(lib.tmdb);
+      var u = t === 'top' ? base + 'movie/top_rated?api_key=' + encodeURIComponent(key) + '&page=' + p
+        : base + 'discover/movie?api_key=' + encodeURIComponent(key) + (t.indexOf('lang:') === 0 ? '&with_original_language=' + t.slice(5) : '&with_genres=' + encodeURIComponent(t)) + '&sort_by=vote_count.desc&page=' + p;
       return Net.json(u, 15000).then(function (j) { return (j && j.results) || []; }).catch(function () { return []; });
     });
     return Promise.all(pages).then(function (r) {
@@ -89,10 +99,23 @@ var Library = (function () {
   }
 
   /* Loads a library. onUpdate(list) is called again as vote counts arrive. */
+  /* Libraries are kept on the TV, so they open at once; an old copy is refreshed in the background
+     and shown again through onUpdate when the new list comes. */
   function load(libId, onUpdate) {
-    var lib = LIBS.filter(function (l) { return l.id === libId; })[0];
     var hit = cache[libId];
-    if (hit && Date.now() - hit.at < 30 * 60000) return Promise.resolve(hit.list);
+    if (!hit) { try { hit = JSON.parse(localStorage.getItem(LS + libId) || 'null'); if (hit) cache[libId] = hit; } catch (e) { hit = null; } }
+    if (hit && hit.list && hit.list.length) {
+      if (Date.now() - hit.at > 6 * 3600000 && !hit.busy) {
+        hit.busy = true;
+        build(libId, onUpdate).then(function (l) { hit.busy = false; if (onUpdate && l.length) onUpdate(l); }, function () { hit.busy = false; });
+      }
+      return Promise.resolve(hit.list);
+    }
+    return build(libId, onUpdate);
+  }
+
+  function build(libId, onUpdate) {
+    var lib = LIBS.filter(function (l) { return l.id === libId; })[0];
     return IPTV.loadVodCats().catch(function () { return []; }).then(function (cats) {
       var bad = {}, good = [];
       cats.forEach(function (c) {
@@ -109,10 +132,17 @@ var Library = (function () {
         });
         sortList(list);
         cache[libId] = { at: Date.now(), list: list };
-        enrich(list, onUpdate);
+        save(libId);
+        enrich(list, function (l) { save(libId); if (onUpdate) onUpdate(l); });
         return list;
       });
     });
+  }
+
+  function save(libId) {
+    var c = cache[libId];
+    if (!c || !c.list.length) return;
+    try { localStorage.setItem(LS + libId, JSON.stringify({ at: c.at, list: c.list.slice(0, 120) })); } catch (e) { /* full */ }
   }
 
   /* Adds IMDb / TMDB vote counts to the first titles, a few at a time, then re-ranks. */

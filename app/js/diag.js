@@ -30,6 +30,7 @@ var Diag = (function () {
         clearInterval(iv); clearTimeout(dog);
         var ab = m.webkitAudioDecodedByteCount;
         if (ok && kind !== 'audio' && typeof ab === 'number') why += ab > 0 ? ' · فيه صوت' : ' · مفيش صوت بيتفك';
+        if (!ok && kind !== 'audio' && /COULD_NOT_RENDER|Format error/i.test(why)) why += ' · الفحص بيجرّب في شاشة صغيرة مخفية، وده بيفشل على تليفزيونات سامسونج. لو القنوات شغالة عندك فمفيش مشكلة';
         var info = { ok: ok, why: why, ms: Date.now() - t0, net: m.networkState, ready: m.readyState };
         try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) { /* ignore */ }
         setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 300);
@@ -233,7 +234,7 @@ var Diag = (function () {
     if (!Net.proxy) return;
     try {
       fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: Date.now(), app: '2.4.3', items: list }) }).catch(function () {});
+        body: JSON.stringify({ at: Date.now(), app: '2.5.0', items: list }) }).catch(function () {});
     } catch (e) { /* ignore */ }
   }
 

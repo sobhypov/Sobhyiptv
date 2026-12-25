@@ -18,7 +18,7 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '1.7.0';
+var VERSION = '1.8.0';
 var STARTED = Date.now();
 var PROXY_PORT = 8085;
 var SETUP_PORT = 8086;
@@ -842,11 +842,8 @@ var setupServer = http.createServer(function (req, res) {
 
 function listen(server, port, host, name) {
   var tries = 0;
-  function go() {
-    server.listen(port, host, function () {
-      console.log('[sobhyiptv] ' + name + ' listening on ' + host + ':' + port);
-    });
-  }
+  server.on('listening', function () { console.log('[sobhyiptv] ' + name + ' listening on ' + host + ':' + port); });
+  function go() { server.listen(port, host); }
   server.on('error', function (e) {
     console.log('[sobhyiptv] ' + name + ' server error: ' + (e && e.code || e));
     // An older copy from an earlier launch may still hold the port: ask it to step down, then retry.
@@ -854,6 +851,11 @@ function listen(server, port, host, name) {
       http.get({ host: '127.0.0.1', port: PROXY_PORT, path: '/shutdown?from=' + VERSION, headers: { Origin: 'http://127.0.0.1:8081' } }, function (r) { r.resume(); })
         .on('error', function () {});
       setTimeout(go, 1500);
+    } else if (e && e.code === 'EADDRINUSE' && port < 8090) {
+      // An old copy that doesn't know /shutdown keeps the port: use the spare one (the app asks both).
+      port += 10; tries = 0;
+      if (name === 'proxy') PROXY_PORT = port; else SETUP_PORT = port;
+      setTimeout(go, 300);
     }
   });
   go();

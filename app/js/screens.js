@@ -13,7 +13,7 @@ function channelRow(ch) {
 }
 
 function simpleRow(it) {
-  return '<span class="nm">' + U.esc(it.name) + '</span>' + (it.count != null ? '<span class="num" style="text-align:left">' + it.count + '</span>' : '');
+  return '<span class="nm">' + U.esc(it.name) + (it.isNew ? ' <span class="cat-new">جديد</span>' : '') + '</span>' + (it.count != null ? '<span class="num" style="text-align:left">' + it.count + '</span>' : '');
 }
 
 function noSubPanel(root, text) {

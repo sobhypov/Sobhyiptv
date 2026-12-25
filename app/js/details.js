@@ -87,7 +87,7 @@ var Details = (function () {
       vids.sort(function (a, b) { return (b.iso_639_1 === 'ar') - (a.iso_639_1 === 'ar') || (b.type === 'Trailer') - (a.type === 'Trailer'); });
       return {
         trailer: vids[0] ? vids[0].key : '',
-        cast: ((j.credits && j.credits.cast) || []).slice(0, 16).map(function (c) { return { name: c.name, role: c.character || '', photo: c.profile_path ? 'https://image.tmdb.org/t/p/w185' + c.profile_path : '' }; }),
+        cast: ((j.credits && j.credits.cast) || []).slice(0, 16).map(function (c) { return { id: c.id, name: c.name, role: c.character || '', photo: c.profile_path ? 'https://image.tmdb.org/t/p/w185' + c.profile_path : '' }; }),
         director: ((j.credits && j.credits.crew) || []).filter(function (c) { return c.job === 'Director'; }).map(function (c) { return c.name; }).slice(0, 2).join('، '),
         recs: ((j.recommendations && j.recommendations.results) || []).slice(0, 18).map(function (r) {
           return { title: r.title || r.name || '', original: r.original_title || r.original_name || '', poster: r.poster_path ? 'https://image.tmdb.org/t/p/w342' + r.poster_path : '', rating: r.vote_average, year: (r.release_date || r.first_air_date || '').slice(0, 4) };
@@ -178,7 +178,7 @@ var Details = (function () {
         if (d.trailerKey) { U.$('.dt-tr', el).classList.remove('hidden'); bgTrailer(d.trailerKey); }
         var rails = new Rails(U.$('.dt-rails', el), { inline: true });
         var cast = x && x.cast.length ? x.cast : String(d.cast || '').split(/\s*[,،]\s*/).filter(Boolean).slice(0, 12).map(function (n) { return { name: n, role: '', photo: '' }; });
-        rails.add({ kind: 'cast', title: 'الأبطال', items: cast, render: castCard, onSelect: function (p) { Details.close(true); App.go('search', { q: p.name }); } });
+        rails.add({ kind: 'cast', title: 'الأبطال', items: cast, render: castCard, onSelect: function (p) { Details.close(true); App.go('person', { id: p.id, name: p.name, photo: p.photo }); } });
         var simP = x && x.recs.length ? inLibrary(it, x.recs) : sameCategory(it);
         simP.then(function (sim) {
           if (item !== it || !sim.length) return;
@@ -258,5 +258,5 @@ var Details = (function () {
     return true;
   }
 
-  return { open: open, close: close, isOpen: isOpen, back: back };
+  return { open: open, close: close, isOpen: isOpen, back: back, inLibrary: inLibrary };
 })();

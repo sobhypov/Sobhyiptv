@@ -421,6 +421,20 @@ html.av-on, html.av-on body, #player.av { background: transparent !important; }
 #pl-subtext { position: absolute; left: 10%; right: 10%; bottom: 90px; text-align: center; font-size: 40px; line-height: 1.5; color: #fff; text-shadow: 0 0 6px #000, 0 2px 4px #000; z-index: 3; }
 #pl-sleep { position: absolute; top: 140px; left: 64px; background: rgba(0,0,0,.6); padding: 8px 18px; border-radius: 10px; font-size: 22px; color: #e3c27a; z-index: 3; }
 #player.paused #pl-overlay::after { content: "❚❚"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 90px; opacity: .8; }
+/* Apple-style transport for films and episodes: rewind, play/pause, forward in the middle. */
+#player.vod.paused #pl-overlay::after { content: none; }
+#pl-transport { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 70px; direction: ltr; }
+#pl-transport .pt-b { position: relative; width: 104px; height: 104px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff;
+  background: rgba(30,30,34,.55); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 6px 30px rgba(0,0,0,.35); transition: transform .18s, background .18s; }
+#pl-transport .pt-b svg { width: 64px; height: 64px; }
+#pl-transport .pt-b b { position: absolute; font-size: 16px; font-weight: 800; top: 50%; left: 50%; transform: translate(-50%, -34%); letter-spacing: -.5px; }
+#pl-transport .pt-main { width: 140px; height: 140px; background: rgba(255,255,255,.22); }
+#pl-transport .pt-main svg { width: 70px; height: 70px; }
+#pl-transport .pt-main .i-play { display: none; }
+#player.paused #pl-transport .pt-main .i-play { display: block; }
+#player.paused #pl-transport .pt-main .i-pause { display: none; }
+#pl-transport .pt-b.hit { transform: scale(1.14); background: rgba(255,255,255,.38); }
+html.reduce-motion #pl-transport .pt-b { transition: none; }
 .card .cprog { position: absolute; left: 12px; right: 12px; bottom: 10px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; direction: ltr; z-index: 2; }
 .card .cprog i { display: block; height: 100%; background: var(--ac); }
 
@@ -805,6 +819,9 @@ html #ticker.ads.ad-new .ticker-label { animation: adBlink 1s steps(2, jump-none
 .ad-item { display: inline-block; margin: 0 30px; font-weight: 800; color: #fff; text-shadow: 0 0 10px rgba(var(--ac-rgb), .9), 0 0 22px rgba(var(--ac-rgb), .55); animation: adGlow 2.2s ease-in-out infinite; }
 .ad-sep { display: inline-flex; width: 22px; height: 22px; color: var(--ac); vertical-align: middle; }
 .ad-sep svg { width: 100%; height: 100%; }
+.cat-new { display: inline-block; margin-inline-start: 8px; padding: 1px 10px; border-radius: 999px; font-size: 16px; font-weight: 800; color: #0b0d12; background: var(--ac); vertical-align: middle; animation: catNew 2.4s ease-in-out infinite; }
+@keyframes catNew { 50% { box-shadow: 0 0 14px rgba(var(--ac-rgb), .9); } }
+html.reduce-motion .cat-new { animation: none; }
 @keyframes adGlow { 50% { color: #fff; text-shadow: 0 0 16px rgba(var(--ac-rgb), 1), 0 0 34px rgba(var(--ac-rgb), .8); } }
 @keyframes adPulse { 50% { box-shadow: 0 0 26px rgba(var(--ac-rgb), .8); } }
 html.reduce-motion .ad-item, html.reduce-motion #ticker.ads .ticker-label { animation: none; }
@@ -932,6 +949,11 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
         </div>
         <div id="pl-clock"></div>
       </div>
+      <div id="pl-transport" class="hidden">
+        <div class="pt-b" data-a="rw"><svg viewBox="0 0 48 48"><path d="M24 10a14 14 0 1 1-13.3 9.7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M10 9v11h11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>10</b></div>
+        <div class="pt-b pt-main" data-a="pp"><svg class="i-pause" viewBox="0 0 48 48"><rect x="13" y="10" width="8" height="28" rx="2.5" fill="currentColor"/><rect x="27" y="10" width="8" height="28" rx="2.5" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 48 48"><path d="M16 10.5v27a1.5 1.5 0 0 0 2.3 1.3l21-13.5a1.5 1.5 0 0 0 0-2.6l-21-13.5A1.5 1.5 0 0 0 16 10.5z" fill="currentColor"/></svg></div>
+        <div class="pt-b" data-a="ff"><svg viewBox="0 0 48 48"><path d="M24 10a14 14 0 1 0 13.3 9.7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M38 9v11H27" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>10</b></div>
+      </div>
       <div class="pl-bottom">
         <div id="pl-epg"></div>
         <div id="pl-progress" class="hidden"><div class="bar"><div id="pl-bar"></div></div><div id="pl-times"></div></div>
@@ -958,44 +980,45 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="toast" class="hidden"></div>
   <div id="screen-off" class="hidden"></div>
 
-  <script src="vendor/qrcode.js?v=2.4.3"></script>
-  <script src="js/util.js?v=2.4.3"></script>
-  <script src="js/logos.js?v=2.4.3"></script>
-  <script src="js/audioroute.js?v=2.4.3"></script>
-  <script src="js/fuzzy.js?v=2.4.3"></script>
-  <script src="js/icons.js?v=2.4.3"></script>
-  <script src="js/themes.js?v=2.4.3"></script>
-  <script src="js/store.js?v=2.4.3"></script>
-  <script src="js/net.js?v=2.4.3"></script>
-  <script src="js/nav.js?v=2.4.3"></script>
-  <script src="js/vlist.js?v=2.4.3"></script>
-  <script src="js/iptv.js?v=2.4.3"></script>
-  <script src="js/history.js?v=2.4.3"></script>
-  <script src="js/parental.js?v=2.4.3"></script>
-  <script src="js/player.js?v=2.4.3"></script>
-  <script src="js/matches.js?v=2.4.3"></script>
-  <script src="js/news.js?v=2.4.3"></script>
-  <script src="js/ratings.js?v=2.4.3"></script>
-  <script src="js/catalog.js?v=2.4.3"></script>
-  <script src="js/daily.js?v=2.4.3"></script>
-  <script src="js/follow.js?v=2.4.3"></script>
-  <script src="js/promo.js?v=2.4.3"></script>
-  <script src="js/ads.js?v=2.4.3"></script>
-  <script src="js/hero.js?v=2.4.3"></script>
-  <script src="js/rails.js?v=2.4.3"></script>
-  <script src="js/screens.js?v=2.4.3"></script>
-  <script src="js/home.js?v=2.4.3"></script>
-  <script src="js/media.js?v=2.4.3"></script>
-  <script src="js/radio.js?v=2.4.3"></script>
-  <script src="js/details.js?v=2.4.3"></script>
-  <script src="js/search.js?v=2.4.3"></script>
-  <script src="js/tables.js?v=2.4.3"></script>
-  <script src="js/library.js?v=2.4.3"></script>
-  <script src="js/kids.js?v=2.4.3"></script>
-  <script src="js/remote.js?v=2.4.3"></script>
-  <script src="js/diag.js?v=2.4.3"></script>
-  <script src="js/settings.js?v=2.4.3"></script>
-  <script src="js/account.js?v=2.4.3"></script>
-  <script src="js/app.js?v=2.4.3"></script>
+  <script src="vendor/qrcode.js?v=2.5.0"></script>
+  <script src="js/util.js?v=2.5.0"></script>
+  <script src="js/logos.js?v=2.5.0"></script>
+  <script src="js/audioroute.js?v=2.5.0"></script>
+  <script src="js/fuzzy.js?v=2.5.0"></script>
+  <script src="js/icons.js?v=2.5.0"></script>
+  <script src="js/themes.js?v=2.5.0"></script>
+  <script src="js/store.js?v=2.5.0"></script>
+  <script src="js/net.js?v=2.5.0"></script>
+  <script src="js/nav.js?v=2.5.0"></script>
+  <script src="js/vlist.js?v=2.5.0"></script>
+  <script src="js/iptv.js?v=2.5.0"></script>
+  <script src="js/history.js?v=2.5.0"></script>
+  <script src="js/parental.js?v=2.5.0"></script>
+  <script src="js/player.js?v=2.5.0"></script>
+  <script src="js/matches.js?v=2.5.0"></script>
+  <script src="js/news.js?v=2.5.0"></script>
+  <script src="js/ratings.js?v=2.5.0"></script>
+  <script src="js/catalog.js?v=2.5.0"></script>
+  <script src="js/daily.js?v=2.5.0"></script>
+  <script src="js/follow.js?v=2.5.0"></script>
+  <script src="js/promo.js?v=2.5.0"></script>
+  <script src="js/ads.js?v=2.5.0"></script>
+  <script src="js/hero.js?v=2.5.0"></script>
+  <script src="js/rails.js?v=2.5.0"></script>
+  <script src="js/screens.js?v=2.5.0"></script>
+  <script src="js/home.js?v=2.5.0"></script>
+  <script src="js/media.js?v=2.5.0"></script>
+  <script src="js/radio.js?v=2.5.0"></script>
+  <script src="js/details.js?v=2.5.0"></script>
+  <script src="js/search.js?v=2.5.0"></script>
+  <script src="js/tables.js?v=2.5.0"></script>
+  <script src="js/library.js?v=2.5.0"></script>
+  <script src="js/person.js?v=2.5.0"></script>
+  <script src="js/kids.js?v=2.5.0"></script>
+  <script src="js/remote.js?v=2.5.0"></script>
+  <script src="js/diag.js?v=2.5.0"></script>
+  <script src="js/settings.js?v=2.5.0"></script>
+  <script src="js/account.js?v=2.5.0"></script>
+  <script src="js/app.js?v=2.5.0"></script>
 </body>
 </html>
