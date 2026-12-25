@@ -32,7 +32,7 @@ var Trailer = (function () {
   var stageEl = null;
   function stage(key) {
     stopStage();
-    if (!key || Store.get('trailers') === false) return;
+    if (!key || Store.get('trailers') === false || busy()) return;
     var holder = document.getElementById('stage-trailer');
     stageEl = frame(key, false);
     holder.appendChild(stageEl);
@@ -47,7 +47,25 @@ var Trailer = (function () {
     setTimeout(function () { if (f && f.parentNode) f.parentNode.removeChild(f); }, 600);
   }
 
-  return { keyOf: keyOf, frame: frame, src: src, stage: stage, stopStage: stopStage };
+  /* The TV gives one app one sound output. A muted trailer still holds it, and then a channel or the
+     radio plays with no sound. So no quiet trailer runs while anything else plays, and every
+     trailer is removed at once (not after the fade) before playback starts. */
+  function busy() {
+    return (typeof Player !== 'undefined' && Player.isOpen()) ||
+      (typeof Radio !== 'undefined' && (Radio.playing() || Radio.loading()));
+  }
+  function silence() {
+    var holder = document.getElementById('stage-trailer');
+    if (holder) holder.classList.remove('show');
+    stageEl = null;
+    U.$$('iframe.trailer-frame').forEach(function (f) {
+      try { f.src = 'about:blank'; } catch (e) { /* ignore */ }
+      if (f.parentNode) f.parentNode.removeChild(f);
+    });
+    U.$$('.dt-trailer.show').forEach(function (b) { b.classList.remove('show'); });
+  }
+
+  return { keyOf: keyOf, frame: frame, src: src, stage: stage, stopStage: stopStage, busy: busy, silence: silence };
 })();
 
 var Details = (function () {
@@ -181,7 +199,7 @@ var Details = (function () {
     clearTimeout(dwell);
     if (Store.get('trailers') === false) return;
     dwell = setTimeout(function () {
-      if (!el || el.classList.contains('hidden')) return;
+      if (!el || el.classList.contains('hidden') || Trailer.busy()) return;
       var box = U.$('.dt-trailer', el);
       box.innerHTML = '';
       box.appendChild(Trailer.frame(key, false));

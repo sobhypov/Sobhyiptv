@@ -61,9 +61,25 @@ var Player = (function () {
 
   function busy(on) { spinner.classList.toggle('hidden', !on); }
 
+  /* Some TVs start a page's media muted, or at volume 0, when the page was opened from another app.
+     Turn the sound on, and check a few seconds later whether any sound is being decoded. */
+  function ensureSound() {
+    if (state.engine === 'avplay') return;
+    try { if (video.muted) video.muted = false; if (video.volume < 1) video.volume = 1; } catch (e) { /* ignore */ }
+    clearTimeout(state.soundTimer);
+    state.soundTimer = setTimeout(function () {
+      if (!state.open || !state.playing || state.engine === 'avplay') return;
+      var bytes = video.webkitAudioDecodedByteCount;
+      state.audio = { muted: video.muted, volume: video.volume, bytes: typeof bytes === 'number' ? bytes : null };
+      if (video.muted) U.toast('الصوت مكتوم من التليفزيون. اضغط OK أو أي زرار عشان يرجع.');
+      else if (state.audio.bytes === 0) U.toast('الصورة شغالة بس مفيش صوت بيوصل من القناة دي. جرّب «المسار الصوتي» من قايمة المشغّل أو قناة تانية.');
+    }, 5000);
+  }
+
   function onPlaying() {
     var first = !state.playing;
     state.playing = true;
+    ensureSound();
     clearTimeout(state.watchdog);
     busy(false);
     errBox.classList.add('hidden');
@@ -542,6 +558,8 @@ var Player = (function () {
   /* ---------- main API ---------- */
   function play(item, opts) {
     opts = opts || {};
+    if (typeof Trailer !== 'undefined') Trailer.silence();
+    if (typeof Radio !== 'undefined' && (Radio.playing() || Radio.loading())) Radio.stop();
     if (state.open && state.kind === 'live' && (opts.kind || 'live') === 'live' && state.item && state.item.key !== item.key) {
       state.prev = { item: state.item, list: state.list, index: state.index };
     }
@@ -664,6 +682,8 @@ var Player = (function () {
   }
 
   function handle(e) {
+    // A key press counts as the viewer's go-ahead, which lets a muted player turn its sound on.
+    if (state.engine && state.engine !== 'avplay' && video && video.muted) { try { video.muted = false; video.volume = 1; var p0 = video.play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (x) { /* ignore */ } }
     if (!state.open) return false;
     var k = e.keyCode;
     var back = k === KEY.BACK || k === KEY.ESC || k === KEY.BACKSPACE;

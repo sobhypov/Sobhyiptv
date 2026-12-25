@@ -53,7 +53,7 @@ var Radio = (function () {
   function el() {
     if (!audio) {
       audio = document.getElementById('radio-audio');
-      audio.addEventListener('playing', function () { live = true; clearTimeout(dog); ui(); });
+      audio.addEventListener('playing', function () { live = true; clearTimeout(dog); try { audio.muted = false; audio.volume = 1; } catch (e) { /* ignore */ } ui(); });
       audio.addEventListener('pause', function () { live = false; ui(); });
       audio.addEventListener('waiting', function () { live = false; ui(); });
       audio.addEventListener('error', function () { if (cur && audio.getAttribute('src')) next('error ' + (audio.error ? audio.error.code : '')); });
@@ -95,6 +95,7 @@ var Radio = (function () {
   }
 
   function play(st) {
+    if (typeof Trailer !== 'undefined') Trailer.silence();
     cur = st;
     retry = 0;
     cands = candidates(st);

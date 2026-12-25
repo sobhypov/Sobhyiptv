@@ -50,9 +50,49 @@ var Net = (function () {
     ping(2500).then(function () { pinging = false; }, function () {
       pinging = false;
       api.status.service = tries < 20 ? 'checking' : 'off';
+      // After a few missed pings, ask TizenBrew to start the service, and again now and then.
+      if (tries === 3 || tries === 12 || (tries > 20 && tries % 6 === 0)) api.kickService();
       setTimeout(loop, tries < 20 ? 2000 : 30000);
     });
   }
+  /* TizenBrew starts a module's service when the module is opened, but the message can get lost
+     when the page changes straight away. So ask TizenBrew ourselves, over its own local socket,
+     to start (or restart) this module's service, and read back whether it crashed. */
+  api.tb = { asked: 0, status: '', crashed: null };
+  function moduleName() {
+    var m = /^\/module\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  api.kickService = function () {
+    var name = moduleName();
+    if (!name || typeof WebSocket === 'undefined') { api.tb.status = 'not under TizenBrew'; return; }
+    api.tb.asked++;
+    try {
+      var ws = new WebSocket('ws://127.0.0.1:8081');
+      var closeLater = setTimeout(function () { try { ws.close(); } catch (e) { /* ignore */ } }, 8000);
+      ws.onopen = function () {
+        try {
+          ws.send(JSON.stringify({ type: 6, payload: { fullName: name, name: name.split('/').pop(), serviceFile: 'service/service.js', packageType: 'app' } }));
+          setTimeout(function () { try { ws.send(JSON.stringify({ type: 7 })); } catch (e) { /* ignore */ } }, 2500);
+        } catch (e) { /* ignore */ }
+      };
+      ws.onmessage = function (ev) {
+        try {
+          var m = JSON.parse(ev.data);
+          if (m && m.type === 7 && Array.isArray(m.payload)) {
+            var mine = m.payload.filter(function (x) { return x && x.name === name; })[0];
+            api.tb.status = mine ? (mine.hasCrashed ? 'crashed' : 'started') : 'not started';
+            api.tb.crashed = mine ? !!mine.hasCrashed : null;
+            api.tb.error = mine && mine.error ? JSON.stringify(mine.error).slice(0, 160) : '';
+            clearTimeout(closeLater);
+            try { ws.close(); } catch (e) { /* ignore */ }
+          }
+        } catch (e) { /* ignore */ }
+      };
+      ws.onerror = function () { api.tb.status = 'socket error'; };
+    } catch (e) { api.tb.status = 'socket failed'; }
+  };
+
   api.onProxy = function (fn) { if (api.proxy) fn(); else listeners.push(fn); };
   api.init = function () {
     // Wait up to about 4 seconds for the service at start, then carry on and keep checking.

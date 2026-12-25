@@ -28,6 +28,8 @@ var Diag = (function () {
         if (done) return;
         done = true;
         clearInterval(iv); clearTimeout(dog);
+        var ab = m.webkitAudioDecodedByteCount;
+        if (ok && kind !== 'audio' && typeof ab === 'number') why += ab > 0 ? ' · فيه صوت' : ' · مفيش صوت بيتفك';
         var info = { ok: ok, why: why, ms: Date.now() - t0, net: m.networkState, ready: m.readyState };
         try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) { /* ignore */ }
         setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 300);
@@ -80,14 +82,17 @@ var Diag = (function () {
 
     sec('التطبيق والتليفزيون');
     add({ name: 'الجهاز', ok: true, why: model() });
-    add({ name: 'خدمة التطبيق', ok: !!Net.proxy, why: Net.proxy ? 'شغالة (نسخة ' + (Net.status.version || '?') + ')' : 'مش شغالة لحد دلوقتي (' + Net.status.tries + ' محاولة)' });
+    var svc = Net.proxy ? Promise.resolve() : (Net.kickService(), new Promise(function (r) { setTimeout(r, 8000); }));
+    return svc.then(function () {
+    add({ name: 'خدمة التطبيق', ok: !!Net.proxy, why: Net.proxy ? 'شغالة (نسخة ' + (Net.status.version || '?') + ')' : 'مش شغالة (' + Net.status.tries + ' محاولة)' });
+    add({ name: 'TizenBrew والخدمة', ok: Net.tb.status === 'started' || !!Net.proxy, why: (Net.tb.status || 'ماسألتش') + (Net.tb.error ? ' · ' + Net.tb.error : '') + ' · طلبات التشغيل ' + Net.tb.asked });
     add({ name: 'مشغّل سامسونج AVPlay', ok: Player.hasAVPlay(), why: Player.hasAVPlay() ? 'متاح' : 'مش متاح في الصفحة دي' });
     var v = document.createElement('video');
     add({ name: 'HLS في مشغّل التليفزيون', ok: !!(v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL')), why: v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL') || 'لأ' });
     add({ name: 'MPEG-TS في مشغّل التليفزيون', ok: !!v.canPlayType('video/mp2t'), why: v.canPlayType('video/mp2t') || 'مش معروف' });
     add({ name: 'MSE (للمشغّلات الإضافية)', ok: !!window.MediaSource, why: window.MediaSource ? 'متاح' : 'مش متاح' });
 
-    return Promise.resolve().then(function () {
+    }).then(function () {
       sec('النت');
       return Promise.all([
         fetchCheck('ESPN (الماتشات)', 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard'),
@@ -125,15 +130,75 @@ var Diag = (function () {
     });
   }
 
+  /* Sound test the viewer answers: a tone made by the page, then a music file, then a channel. */
+  function ask(q) {
+    return new Promise(function (resolve) {
+      App.modal({ title: q, actions: [
+        { label: 'أيوه، سامع', primary: true, fn: function () { App.closeModal(); resolve(true); } },
+        { label: 'لأ، مفيش صوت', fn: function () { App.closeModal(); resolve(false); } }] });
+    });
+  }
+  function tone() {
+    return new Promise(function (resolve) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return resolve('مفيش Web Audio');
+      try {
+        var ctx = new AC();
+        var go = function () {
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = 660; g.gain.value = 0.25;
+          o.connect(g); g.connect(ctx.destination); o.start();
+          setTimeout(function () { o.stop(); ctx.close && ctx.close(); resolve('حالة الصوت: ' + ctx.state); }, 1800);
+        };
+        if (ctx.resume) ctx.resume().then(go, go); else go();
+      } catch (e) { resolve('خطأ ' + (e && e.message)); }
+    });
+  }
+  function playFor(url, kind, ms) {
+    return new Promise(function (resolve) {
+      var m = document.createElement(kind);
+      m.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01';
+      document.body.appendChild(m);
+      m.muted = false; m.volume = 1; m.src = url;
+      var p = m.play(); var err = '';
+      if (p && p.catch) p.catch(function (e) { err = e && e.name || 'error'; });
+      setTimeout(function () {
+        var info = 'وقت ' + (m.currentTime || 0).toFixed(1) + 'ث · مكتوم: ' + (m.muted ? 'أيوه' : 'لأ') + ' · الصوت ' + m.volume + (typeof m.webkitAudioDecodedByteCount === 'number' ? ' · بايتات صوت ' + m.webkitAudioDecodedByteCount : '') + (err ? ' · ' + err : '') + (m.error ? ' · خطأ ' + m.error.code : '');
+        try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e) { /* ignore */ }
+        if (m.parentNode) m.parentNode.removeChild(m);
+        resolve(info);
+      }, ms);
+    });
+  }
+  function soundTest(list, draw) {
+    function add(r) { list.push(r); draw(list); }
+    add({ section: 'اختبار الصوت (إنت بتقول سمعت ولا لأ)' });
+    if (typeof Radio !== 'undefined') Radio.stop();
+    return tone().then(function (info) { return ask('سمعت نغمة دلوقتي؟').then(function (y) { add({ name: 'نغمة من التطبيق', ok: y, why: info }); }); })
+      .then(function () { U.toast('هشغّل موسيقى تجريبية 6 ثواني…'); return playFor(TESTS.mp3, 'audio', 6000); })
+      .then(function (info) { return ask('سمعت موسيقى؟').then(function (y) { add({ name: 'ملف صوت MP3', ok: y, why: info }); }); })
+      .then(function () {
+        if (!IPTV.hasSub() || !IPTV.isXtream() || !IPTV.live) return;
+        var ch = (IPTV.live.channels || []).filter(function (c) { return c.streamId; })[0];
+        if (!ch) return;
+        U.toast('هشغّل ' + ch.name + ' 8 ثواني من غير صورة…');
+        var base = IPTV.liveUrl(ch.streamId).replace(/\.(ts|m3u8)$/i, '');
+        return playFor(base + '.ts', 'video', 8000).then(function (info) {
+          return ask('سمعت صوت القناة؟').then(function (y) { add({ name: 'صوت ' + ch.name, ok: y, why: info }); });
+        });
+      })
+      .then(function () { share(list); });
+  }
+
   function share(list) {
     if (!Net.proxy) return;
     try {
       fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: Date.now(), app: '2.3.0', items: list }) }).catch(function () {});
+        body: JSON.stringify({ at: Date.now(), app: '2.4.0', items: list }) }).catch(function () {});
     } catch (e) { /* ignore */ }
   }
 
-  return { run: run, host: host, ext: ext };
+  return { run: run, host: host, ext: ext, soundTest: soundTest, share: share };
 })();
 
 Screens.diag = {
@@ -146,6 +211,15 @@ Screens.diag = {
     var btn = h('<div class="hbtn primary">' + ICONS.icon('search') + ' ابدأ الفحص</div>');
     acts.appendChild(btn);
     Nav.make(btn, function () { start(); });
+    var sbtn = h('<div class="hbtn">' + ICONS.icon('radio') + ' اختبار الصوت</div>');
+    acts.appendChild(sbtn);
+    var last = [];
+    var sounding = false;
+    Nav.make(sbtn, function () {
+      if (sounding) return;
+      sounding = true;
+      Diag.soundTest(last, draw).then(function () { sounding = false; }, function () { sounding = false; });
+    });
     Nav.scroller(wrap, list);
     function draw(items) {
       list.innerHTML = items.map(function (r) {
@@ -159,10 +233,11 @@ Screens.diag = {
       running = true;
       btn.innerHTML = ICONS.icon('search') + ' بيفحص…';
       if (typeof Radio !== 'undefined') Radio.stop();
-      Diag.run(draw).then(function () {
+      Diag.run(function (items) { last = items; draw(items); }).then(function () {
         running = false;
         btn.innerHTML = ICONS.icon('search') + ' افحص تاني';
-        list.appendChild(h('<div class="dg-done">خلص الفحص. النتيجة كمان على صفحة الموبايل (الإعدادات ← ريموت الموبايل ← نتيجة الفحص).</div>'));
+        list.appendChild(h('<div class="dg-done">خلص الفحص. دلوقتي اضغط «اختبار الصوت» وقولّي سمعت ولا لأ. النتيجة كمان على صفحة الموبايل.</div>'));
+        Nav.focus(sbtn);
       }, function (e) { running = false; btn.innerHTML = 'افحص تاني'; U.toast('الفحص وقف: ' + (e && e.message)); });
     }
     setTimeout(function () { Nav.focus(btn); }, 50);

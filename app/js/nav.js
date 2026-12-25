@@ -56,24 +56,68 @@ var Nav = (function () {
     api.focus(pref && visible(pref) ? pref : items[0]);
   };
 
+  function scrollBox(el) {
+    for (var p = el.parentNode; p && p !== document; p = p.parentNode) if (p._scrollTo) return p;
+    return null;
+  }
+  var rtl = document.documentElement.dir === 'rtl' || document.documentElement.getAttribute('dir') === 'rtl' || true;
+
+  /* Picks the next item in a direction: first the nearest row (or column) that way, then, inside
+     it, the item that lines up best. Items in the same scrolling area come before items outside
+     it, so Up walks through every row of a page before it jumps to the menu. */
+  function pick(dir, items, a, pool) {
+    var vert = dir === 'up' || dir === 'down';
+    var c = [];
+    pool.forEach(function (el) {
+      if (el === current) return;
+      var b = el.getBoundingClientRect();
+      var gap;
+      if (dir === 'left') { if (b.right > a.left + 4 || b.left >= a.left - 2) return; gap = a.left - b.right; }
+      else if (dir === 'right') { if (b.left < a.right - 4 || b.right <= a.right + 2) return; gap = b.left - a.right; }
+      else if (dir === 'up') { if (b.bottom > a.top + 4 || b.top >= a.top - 2) return; gap = a.top - b.bottom; }
+      else { if (b.top < a.bottom - 4 || b.bottom <= a.bottom + 2) return; gap = b.top - a.bottom; }
+      var overlap = vert ? Math.min(a.right, b.right) - Math.max(a.left, b.left) : Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      var off = vert ? Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) : Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2);
+      c.push({ el: el, b: b, gap: Math.max(0, gap), overlap: overlap, off: off });
+    });
+    if (!c.length) return null;
+    // Sideways: stay on the same line when anything on it lies that way.
+    if (!vert) {
+      var line = c.filter(function (x) { return x.overlap > Math.min(a.height, x.b.height) * 0.3; });
+      if (line.length) c = line;
+      c.sort(function (x, y) { return (x.gap + x.off * 0.5) - (y.gap + y.off * 0.5); });
+      return c[0].el;
+    }
+    // Up/Down: the nearest row first.
+    var minGap = Math.min.apply(null, c.map(function (x) { return x.gap; }));
+    var row = c.filter(function (x) { return x.gap <= minGap + 24; });
+    var aligned = row.filter(function (x) { return x.overlap > 0; });
+    if (aligned.length) {
+      aligned.sort(function (x, y) {
+        // A wide item above several small ones: start from the right (Arabic reading start).
+        var xs = x.b.width < a.width * 0.8, ys = y.b.width < a.width * 0.8;
+        if (xs && ys) return rtl ? y.b.right - x.b.right : x.b.left - y.b.left;
+        return y.overlap - x.overlap || x.off - y.off;
+      });
+      return aligned[0].el;
+    }
+    row.sort(function (x, y) { return x.off - y.off; });
+    // Nothing lines up in the nearest row: take the best-lined-up item a little further, if any is close.
+    var further = c.filter(function (x) { return x.overlap > 0 && x.gap <= minGap + 140; });
+    if (further.length && row[0].off > a.width) { further.sort(function (x, y) { return x.gap - y.gap; }); return further[0].el; }
+    return row[0].el;
+  }
+
   api.move = function (dir) {
     var items = api.items();
     if (!current || items.indexOf(current) < 0) { api.ensure(); return true; }
     var a = current.getBoundingClientRect();
-    var ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-    var best = null, bestScore = Infinity;
-    items.forEach(function (el) {
-      if (el === current) return;
-      var b = el.getBoundingClientRect();
-      var bx = b.left + b.width / 2, by = b.top + b.height / 2;
-      var primary, secondary;
-      if (dir === 'left') { if (b.right > a.left + 4) return; primary = a.left - b.right; secondary = Math.abs(ay - by); }
-      else if (dir === 'right') { if (b.left < a.right - 4) return; primary = b.left - a.right; secondary = Math.abs(ay - by); }
-      else if (dir === 'up') { if (b.bottom > a.top + 4) return; primary = a.top - b.bottom; secondary = Math.abs(ax - bx); }
-      else { if (b.top < a.bottom - 4) return; primary = b.top - a.bottom; secondary = Math.abs(ax - bx); }
-      var score = Math.max(0, primary) + secondary * 2.2;
-      if (score < bestScore) { bestScore = score; best = el; }
-    });
+    var best = null;
+    var box = scrollBox(current);
+    if (box && (dir === 'up' || dir === 'down')) {
+      best = pick(dir, items, a, items.filter(function (el) { return box.contains(el); }));
+    }
+    if (!best) best = pick(dir, items, a, items);
     if (best) { api.focus(best); return true; }
     return false;
   };
@@ -139,7 +183,9 @@ var Nav = (function () {
       var o = outer.getBoundingClientRect();
       var r = el.getBoundingClientRect();
       var margin = 90;
-      if (r.bottom > o.bottom - margin) offset += r.bottom - (o.bottom - margin);
+      var top = r.top - inner.getBoundingClientRect().top; // its place in the content
+      if (top + r.height + margin <= outer.clientHeight) offset = 0; // near the start: show the start fully
+      else if (r.bottom > o.bottom - margin) offset += r.bottom - (o.bottom - margin);
       else if (r.top < o.top + margin) offset -= (o.top + margin) - r.top;
       var maxOff = Math.max(0, inner.scrollHeight - outer.clientHeight + 40);
       offset = Math.max(0, Math.min(offset, maxOff));

@@ -71,7 +71,7 @@ function channelInfo(info, ch, onPlay) {
       return '<span class="et">' + U.esc(U.time(e.start)) + '</span><span class="nm' + (e.past ? ' past' : '') + '">' + U.esc(e.title) + '</span>' + tag;
     },
     onSelect: function (e) {
-      if (e.now || !e.past) { if (onPlay) onPlay(ch); else Player.play(ch, { kind: 'live' }); return; }
+      if (e.now || !e.past || e.match) { if (onPlay) onPlay(ch); else Player.play(ch, { kind: 'live' }); return; }
       if (!(ch.hasArchive && e.archive)) { U.toast('البرنامج ده مش متاح للإعادة'); return; }
       Player.play({ name: ch.name + ' · ' + e.title, logo: ch.logo, key: 'cu:' + ch.streamId + ':' + e.startRaw, streamId: ch.streamId, group: ch.group,
         catchup: { start: e.start, startRaw: e.startRaw, minutes: e.minutes } }, { kind: 'catchup', onClose: function () { Nav.focus(el); } });
@@ -79,12 +79,29 @@ function channelInfo(info, ch, onPlay) {
   });
   (ch.hasArchive ? IPTV.fullEpg(ch.streamId) : IPTV.shortEpg(ch.streamId).then(function (l) {
     var now = Date.now();
+    if (!l.length) {
+      // Some providers send nothing in the short guide but fill the full one.
+      return IPTV.fullEpg(ch.streamId).then(function (f) { return f.filter(function (e) { return !e.past || e.now; }).slice(0, 8); });
+    }
     return l.map(function (e) { e.now = e.start <= now && e.end >= now; e.past = e.end < now; return e; });
   })).then(function (items) {
+    if (items.length || !/sport|bein|ssc|alkass|al kass|on time|ontime|ad sport|abu dhabi|nile sport|رياض|كور|الكاس/i.test(ch.name) || typeof Matches === 'undefined') return items;
+    // The provider has no guide for this sports channel: show today's matches instead.
+    return Matches.load(new Date()).then(function (games) {
+      var brand = /bein/i.test(ch.name) ? /bein/i : /ssc/i.test(ch.name) ? /ssc/i : /kass|الكاس/i.test(ch.name) ? /kass/i : /ad sport|abu dhabi/i.test(ch.name) ? /abu dhabi|ad sport/i : null;
+      var onIt = brand ? games.filter(function (g) { return brand.test(g.tv || ''); }) : [];
+      var pickList = (onIt.length ? onIt : games).slice().sort(function (x, y) { return x.date - y.date; }).slice(0, 12);
+      if (pickList.length) U.$('.col-title .small', info).textContent = onIt.length ? 'مفيش دليل من الاشتراك · ماتشات النهارده على ' + (brand.source === 'bein' ? 'beIN' : 'القناة') : 'مفيش دليل من الاشتراك · ماتشات النهارده';
+      return pickList.map(function (g) {
+        return { title: g.home.name + ' × ' + g.away.name + (g.state !== 'pre' && g.home.score !== '' ? ' (' + g.home.score + '-' + g.away.score + ')' : '') + ' · ' + g.leagueName,
+          start: g.date, now: g.state === 'in', past: g.state === 'post', match: true };
+      });
+    }, function () { return items; });
+  }).then(function (items) {
     if (info._ch !== ch) return;
     var nowIdx = 0;
     items.forEach(function (e, i) { if (e.now) nowIdx = i; });
-    list.opts.empty = 'مفيش برامج في الدليل.';
+    list.opts.empty = 'القناة دي مفيهاش دليل برامج من الاشتراك.';
     list.setItems(items, nowIdx);
   });
 }

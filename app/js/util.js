@@ -102,7 +102,8 @@ var U = (function () {
   }
   function chLogo(src, name, cls) {
     var badge = chBadge(name);
-    if (!src) return '<span class="chl ' + (cls || '') + ' off">' + badge + '</span>';
+    if (!src && typeof Logos !== 'undefined') src = Logos.get(name);
+    if (!src) return '<span class="chl ' + (cls || '') + ' off" data-n="' + esc(name) + '">' + badge + '</span>';
     return '<span class="chl ' + (cls || '') + '"><img src="' + esc(src) + '" onerror="this.parentNode.classList.add(\'off\');this.remove()" alt="">' + badge + '</span>';
   }
   function logo(src, name, cls, fb) {

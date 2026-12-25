@@ -18,7 +18,8 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
+var STARTED = Date.now();
 var PROXY_PORT = 8085;
 var SETUP_PORT = 8086;
 var ALLOWED_ORIGINS = ['http://127.0.0.1:8081', 'http://localhost:8081'];
@@ -51,20 +52,28 @@ function lanIps() {
   return out;
 }
 
+/* The app's page is served by TizenBrew on 127.0.0.1:8081, but the TV's web engine may send its
+   origin as localhost, 127.0.0.1 with another port, "null" or an app:// address. Any of these comes
+   from the TV itself; a page from the internet does not. */
+function localOrigin(origin) {
+  if (!origin || origin === 'null') return true;
+  if (ALLOWED_ORIGINS.indexOf(origin) >= 0) return true;
+  if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) return true;
+  return /^(app|file|wgt|tizen|widget):/i.test(origin);
+}
 function corsHeaders(req) {
   var origin = req.headers.origin;
   var h = {};
-  if (origin && ALLOWED_ORIGINS.indexOf(origin) >= 0) {
-    h['Access-Control-Allow-Origin'] = origin;
+  if (localOrigin(origin)) {
+    h['Access-Control-Allow-Origin'] = origin && origin !== 'null' ? origin : '*';
     h['Vary'] = 'Origin';
   }
   return h;
 }
 
 function originAllowed(req) {
-  var origin = req.headers.origin;
   // Media elements (video/img) send no Origin header; scripts from other sites do.
-  return !origin || ALLOWED_ORIGINS.indexOf(origin) >= 0;
+  return localOrigin(req.headers.origin);
 }
 
 function sendJson(req, res, code, obj) {
@@ -373,7 +382,12 @@ var proxyServer = http.createServer(function (req, res) {
   }
   switch (parsed.pathname) {
     case '/ping':
-      return sendJson(req, res, 200, { ok: true, version: VERSION });
+      return sendJson(req, res, 200, { ok: true, version: VERSION, node: process.version, up: Math.round((Date.now() - STARTED) / 1000) });
+    case '/shutdown':
+      // A newer copy of this service asks the old one (from an earlier launch) to free the ports.
+      sendJson(req, res, 200, { ok: true, version: VERSION });
+      if (String(q.from || '') !== VERSION) setTimeout(function () { try { proxyServer.close(); setupServer.close(); } catch (e) { /* ignore */ } }, 100);
+      return;
     case '/proxy':
       return handleProxy(req, res, q);
     case '/json-top':
@@ -387,6 +401,8 @@ var proxyServer = http.createServer(function (req, res) {
       return handleAdsShare(req, res);
     case '/probe':
       return handleProbe(req, res, q);
+    case '/logos':
+      return handleLogos(req, res, q);
     case '/diag-share':
       if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
       return handleDiagShare(req, res);
@@ -564,6 +580,60 @@ function handleRemote(req, res, parsed, send) {
     });
   }
   return false;
+}
+
+/* ---------- channel logos from the iptv-org database ---------- */
+var logoDb = { at: 0, map: null, loading: null };
+function logoKey(name) {
+  return String(name || '').toLowerCase()
+    .replace(/\b(fhd|uhd|hd|sd|4k|8k|hq|lq|low|mini|nano|pure|h\.?265|hevc|h264|\d+(\.\d+)?\s?(k|m|mb|kb|fps)|\d\/\d+m|vip|backup|live|ar|arabic|en|fr|tv)\b/g, ' ')
+    .replace(/[^a-z0-9\u0600-\u06ff]+/g, '')
+    .replace(/sport(?!s)/g, 'sports');
+}
+function loadLogoDb(cb) {
+  if (logoDb.map && Date.now() - logoDb.at < 24 * 3600000) return cb(null, logoDb.map);
+  if (logoDb.loading) return logoDb.loading.push(cb);
+  logoDb.loading = [cb];
+  request('https://iptv-org.github.io/api/logos.json', 3, function (err, resp) {
+    var done = function (e, m) { var l = logoDb.loading || []; logoDb.loading = null; l.forEach(function (f) { f(e, m); }); };
+    if (err) return done(err);
+    var chunks = [];
+    var body = decoded(resp);
+    body.on('data', function (c) { chunks.push(c); });
+    body.on('error', function (e) { done(e); });
+    body.on('end', function () {
+      try {
+        var arr = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        var map = {};
+        arr.forEach(function (l) {
+          if (!l || !l.channel || !l.url || l.feed) return;
+          var k = logoKey(String(l.channel).split('.')[0].replace(/([a-z])([A-Z0-9])/g, '$1 $2'));
+          var cur = map[k];
+          var score = (l.in_use ? 2 : 0) + (/png|svg|webp/i.test(l.format || '') ? 1 : 0) + ((l.width || 0) >= 200 ? 1 : 0);
+          if (!cur || score > cur.s) map[k] = { u: l.url, s: score };
+          // Also file it without a region ending (beINSports1MENA -> beinsports1), as a weaker match.
+          var k2 = k.replace(/(mena|arabia|arabic|middleeast|me|egypt|eg|ksa|uae|international|intl|max)$/, '');
+          if (k2 && k2 !== k && (!map[k2] || map[k2].s < score - 1)) map[k2] = { u: l.url, s: score - 1 };
+        });
+        logoDb.map = map; logoDb.at = Date.now();
+        done(null, map);
+      } catch (e) { done(e); }
+    });
+  });
+}
+function handleLogos(req, res, q) {
+  var names = String(q.n || '').split('|').slice(0, 300);
+  loadLogoDb(function (err, map) {
+    if (err || !map) return sendJson(req, res, 200, {});
+    var out = {};
+    names.forEach(function (n) {
+      var k = logoKey(n);
+      var hit = map[k];
+      if (!hit && /sports\d/.test(k)) hit = map[k.replace('sports', 'sport')];
+      if (hit) out[n] = hit.u;
+    });
+    sendJson(req, res, 200, out);
+  });
 }
 
 /* ---------- playback check ---------- */
@@ -744,12 +814,22 @@ var setupServer = http.createServer(function (req, res) {
 });
 
 function listen(server, port, host, name) {
+  var tries = 0;
+  function go() {
+    server.listen(port, host, function () {
+      console.log('[sobhyiptv] ' + name + ' listening on ' + host + ':' + port);
+    });
+  }
   server.on('error', function (e) {
     console.log('[sobhyiptv] ' + name + ' server error: ' + (e && e.code || e));
+    // An older copy from an earlier launch may still hold the port: ask it to step down, then retry.
+    if (e && e.code === 'EADDRINUSE' && tries++ < 6) {
+      http.get({ host: '127.0.0.1', port: PROXY_PORT, path: '/shutdown?from=' + VERSION, headers: { Origin: 'http://127.0.0.1:8081' } }, function (r) { r.resume(); })
+        .on('error', function () {});
+      setTimeout(go, 1500);
+    }
   });
-  server.listen(port, host, function () {
-    console.log('[sobhyiptv] ' + name + ' listening on ' + host + ':' + port);
-  });
+  go();
 }
 
 listen(proxyServer, PROXY_PORT, '127.0.0.1', 'proxy');

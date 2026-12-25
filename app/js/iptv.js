@@ -163,6 +163,7 @@ var IPTV = (function () {
         });
         g.cats.forEach(function (c) { if (ordered.indexOf(c) < 0 && !ordered.some(function (o) { return o.id === c.id; })) ordered.push(c); });
         api.live = { cats: ordered, map: g.map, channels: channels };
+        if (typeof Logos !== 'undefined') Logos.fill(channels);
         return api.live;
       });
     }
@@ -171,6 +172,7 @@ var IPTV = (function () {
       if (!channels.length) throw new Error('الرابط مفيهوش قنوات');
       var g = groupCats(channels);
       api.live = { cats: g.cats, map: g.map, channels: channels };
+      if (typeof Logos !== 'undefined') Logos.fill(channels);
       return api.live;
     });
   };
