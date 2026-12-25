@@ -6,8 +6,8 @@ Screens.settings = {
     { id: 'account', name: 'الحساب والاشتراك', icon: 'user', re: /^(الحساب|القنوات المجانية|ريموت الموبايل)/ },
     { id: 'look', name: 'الشكل', icon: 'tv', re: /^(الثيم|الشريط اللي تحت|شريط «تابعنا»)/ },
     { id: 'ball', name: 'الكورة', icon: 'ball', re: /^(الدوريات|تنبيهات الماتشات)/ },
-    { id: 'family', name: 'العيلة', icon: 'people', re: /^(وضع الأطفال|قفل الكبار)/ },
-    { id: 'content', name: 'المحتوى', icon: 'news', re: /^(مصادر الأخبار|الصلاة والطقس|التقييمات أونلاين)/ },
+    { id: 'family', name: 'العيلة', icon: 'people', re: /^(ملفات المشاهدة|وضع الأطفال|قفل الكبار)/ },
+    { id: 'content', name: 'المحتوى', icon: 'news', re: /^(دليل البرامج|مصادر الأخبار|الصلاة والطقس|التقييمات أونلاين)/ },
     { id: 'play', name: 'التشغيل والمساعدة', icon: 'play', re: /^(المشغّل|عام)/ }
   ],
 
@@ -82,7 +82,7 @@ Screens.settings = {
     var self = this;
     self.inner.innerHTML = '';
     var keepFocus = Nav.current() && self.inner.contains(Nav.current()) ? Nav.current().textContent : null;
-    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.8.0 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
+    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.9.0 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -91,6 +91,7 @@ Screens.settings = {
       U.esc(sub ? (sub.name || (sub.type === 'm3u' ? 'رابط M3U' : 'اشتراك Xtream')) + ' · اضغط للتعديل أو لإضافة اشتراك تاني' : 'لسه مفيش اشتراك · اضغط عشان تضيفه') + '</small></span><span class="val">›</span></div>');
     Nav.make(acc, function () { App.go('account'); });
     s1.appendChild(acc);
+    TVTools.settings(self);
 
     /* Parental lock */
     var par = Parental.settings();

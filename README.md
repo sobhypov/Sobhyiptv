@@ -61,3 +61,18 @@ Edit `ads.json` on GitHub (pencil icon, then *Commit changes*):
 ## Licences
 
 Code: MIT. Bundled: hls.js (Apache-2.0), mpegts.js (Apache-2.0), qrcode-generator (MIT), fonts IBM Plex Sans Arabic, Readex Pro, Cairo and Tajawal (SIL Open Font License 1.1, licence files in `app/fonts`). Social icons are drawn from the CC0 Simple Icons shapes; TikTok, YouTube and Facebook are trademarks of their owners and are used only to link to the owner's own profiles.
+
+## تحديث 2.9.0
+
+- الملفات المحلية في الإعدادات ← العيلة. الملف الأول يحتفظ بالسجل السابق. الاشتراك والتفعيل وقفل الأطفال مشتركة على الجهاز.
+- من المحتوى اختر دليل المفضلة أو العرض المتعدد لأول قناتين أو أربع قنوات. يلزم مشغّل يدعم الصيغة واشتراك يسمح باتصالات متزامنة. رجوع يوقف البث. استخدم XMLTV غير مضغوط حتى ٦ ملايين حرف مع تطابق tvg-id. التذكيرات تعمل والتطبيق مفتوح.
+- الفلاتر في المحتوى. تشخيص الاتصال وقياس السرعة في التشغيل والمساعدة. اختبار السرعة ينزّل ٢ ميجابايت من Cloudflare عند الطلب.
+- جرّب التطبيق محليًا باستخدام Python مع Playwright وChromium عبر `python3 tests/smoke.py`. يستخدم الاختبار بيانات محاكاة فقط.
+
+### النسخ الاختياري بين أجهزة نفس الترخيص
+
+النسخ اليدوي مغلق افتراضيًا. لا يحتاج التحديث العادي إلى تغييرات بقاعدة البيانات. قبل تشغيل النسخ راجع ملف [SQL](supabase/viewer-backup.sql) في مشروع اختبار. يشترط devices.id من نوع UUID ودالة device_sync تتحقق من سر الجهاز وتُرجع license.state بقيمة active. استدعاؤها يمكن أن يحدّث آخر ظهور للجهاز. لا تفعل الميزة للتراخيص التي يعاد توزيعها بين عملاء مختلفين. كل جهاز مفعّل على نفس الترخيص يمكنه قراءة واستبدال ملفات النسخ الأربعة.
+
+بعد مطابقة المتطلبات، ينفّذ مالك المشروع ملف SQL في Supabase SQL Editor ثم يضيف `viewerBackup: true,` داخل كائن window.SOBHY_CLOUD في app/js/cloud-config.js وينشر الإعداد. في العيلة اختار نسخ على الجهاز الأول ثم دمج على الآخر مع نفس ملف المشاهدة ونفس مزود Xtream. تشمل النسخة أرقام القنوات المفضلة وقائمتي ومواضع الاستكمال فقط. افتح العنوان لاستكماله. لا تُنقل روابط البث أو بيانات دخول الاشتراك. لا توجد مزامنة آلية في الخلفية.
+
+اختبار SQL المعزول يتطلب تثبيت @electric-sql/pglite في بيئة اختبار وتشغيل `node tests/backup.mjs` من جذر المستودع.

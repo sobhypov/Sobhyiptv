@@ -69,6 +69,14 @@ var IPTV = (function () {
         cur = null;
       }
     }
+    if (Store.get('deduplicate')) {
+      var seen = Object.create(null);
+      out = out.filter(function (ch) {
+        if (seen[ch.url]) return false;
+        seen[ch.url] = true;
+        return true;
+      });
+    }
     out.forEach(function (ch, idx) {
       ch.num = idx + 1;
       ch.key = src + ':' + ch.url;
@@ -223,7 +231,7 @@ var IPTV = (function () {
         var end = e.stop_timestamp ? new Date(Number(e.stop_timestamp) * 1000) : new Date(String(e.end).replace(' ', 'T'));
         return { title: U.b64(e.title), desc: U.b64(e.description), start: start, end: end, startRaw: e.start, minutes: (end - start) / 60000,
           past: end.getTime() < now, now: start.getTime() <= now && end.getTime() >= now, archive: String(e.has_archive) === '1' };
-      }).filter(function (e) { return e.end.getTime() > now - 3 * 86400000 && e.start.getTime() < now + 86400000; });
+      }).filter(function (e) { return e.end.getTime() > now - 3 * 86400000 && e.start.getTime() < now + 7 * 86400000; });
     }).catch(function () { return []; });
   };
 
@@ -238,7 +246,7 @@ var IPTV = (function () {
   api.loadVod = function (catId) {
     return xapi('get_vod_streams', '&category_id=' + encodeURIComponent(catId)).then(function (list) {
       var out = (list || []).map(function (v) {
-        return { id: v.stream_id, name: v.name, logo: v.stream_icon || '', ext: v.container_extension || 'mp4', rating: v.rating || '', added: Number(v.added) || 0, tmdb: v.tmdb || null, cat: catId };
+        return { id: v.stream_id, name: v.name, year: v.year || v.releaseDate, genre: v.genre, logo: v.stream_icon || '', ext: v.container_extension || 'mp4', rating: v.rating || '', added: Number(v.added) || 0, tmdb: v.tmdb || null, cat: catId };
       });
       // Newest first.
       out.sort(function (a, b) { return b.added - a.added; });

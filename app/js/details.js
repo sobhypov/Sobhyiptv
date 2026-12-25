@@ -161,6 +161,20 @@ var Details = (function () {
       bc.setAttribute('data-autofocus', '');
     }
     btns.appendChild(b1);
+    var watch = h('<div class="hbtn focusable"></div>');
+    var watchKey = it.type + ':' + it.id;
+    function updateWatch() {
+      watch.textContent = (Store.get('watchlist') || []).indexOf(watchKey) < 0 ? '+ قائمتي' : 'حذف من قائمتي';
+    }
+    Nav.make(watch, function () {
+      var list = Store.get('watchlist') || [];
+      var i = list.indexOf(watchKey);
+      if (i < 0) list.unshift(watchKey); else list.splice(i, 1);
+      Store.set('watchlist', list);
+      updateWatch();
+    });
+    updateWatch();
+    btns.appendChild(watch);
     var b2 = h('<div class="hbtn focusable dt-tr hidden">' + ICONS.icon('trailer') + ' الإعلان</div>');
     Nav.make(b2, function () { fullTrailer(); });
     btns.appendChild(b2);

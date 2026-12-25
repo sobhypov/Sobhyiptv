@@ -70,7 +70,7 @@ var Follow = (function () {
         var mins = (m.date - Date.now()) / 60000;
         if (m.state === 'pre' && mins <= lead && mins > -5 && !alertedSet()[m.id]) { markAlerted(m.id); showAlert(m, Math.max(0, Math.round(mins))); }
         var score = (m.away.score || 0) + '-' + (m.home.score || 0);
-        if (m.state === 'in' && last[m.id] && last[m.id] !== score && Store.get('goalAlerts') !== false) showGoal(m, last[m.id], score);
+        if (m.state === 'in' && last[m.id] && last[m.id] !== score && !Store.get('hideScores') && Store.get('goalAlerts') !== false) showGoal(m, last[m.id], score);
         if (m.state !== 'pre') last[m.id] = score;
       });
     });
@@ -181,8 +181,9 @@ var Follow = (function () {
     });
     if (m.state !== 'post') acts.push({ label: isMatch(m.id) ? 'بطّل متابعة الماتش ده' : 'نبهني للماتش ده بس', fn: function () { var on = toggleMatch(m); App.closeModal(); U.toast(on ? 'هنبهك قبل الماتش وهوريك الأجوان' : 'اتلغى التنبيه'); if (onDone) onDone(); } });
     if (m.state !== 'post' && IPTV.hasSub()) acts.push({ label: 'افتح القناة', primary: true, fn: function () { App.closeModal(); openChannel(m); } });
+    if (/^\d+$/.test(m.id) && !Store.get('hideScores')) acts.push({ label: 'إحصائيات وتشكيل', fn: function () { App.closeModal(); TVTools.match(m); } });
     acts.push({ label: 'إغلاق', fn: App.closeModal });
-    App.modal({ title: m.home.name + ' × ' + m.away.name, html: '<p class="muted">' + U.esc([m.leagueName, U.time(m.date), m.venue, m.tv ? 'القنوات: ' + m.tv : ''].filter(Boolean).join(' · ')) + '</p>', actions: acts });
+    App.modal({ title: m.home.name + ' × ' + m.away.name, html: '<p class="muted">' + U.esc([m.leagueName, U.time(m.date), m.state === 'pre' && m.date > Date.now() ? 'باقي ' + Math.ceil((m.date-Date.now())/60000) + ' دقيقة' : '', m.venue, m.tv ? 'القنوات: ' + m.tv : ''].filter(Boolean).join(' · ')) + '</p>', actions: acts });
   }
 
   return { isTeam: isTeam, isMatch: isMatch, toggleTeam: toggleTeam, toggleMatch: toggleMatch, leagues: leagues, involves: involves, start: start, tick: tick,

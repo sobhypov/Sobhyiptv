@@ -212,7 +212,7 @@ Screens.library = {
 
 /* Three movies a day, chosen from what the user watches (categories and genres they like). */
 var Picks = (function () {
-  var KEY = 'lawhati_picks';
+  var KEY = 'lawhati_picks' + (Store.get('viewer') || '');
 
   function seeded(seed) { var x = seed; return function () { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }
   function dayNum() { var d = new Date(); return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); }

@@ -59,25 +59,31 @@ var Store = (function () {
     trailers: true,
     leagueChannel: {},
     radioFavs: [],
-    searches: []
+    watchlist: [], reminders: [], hideScores: false, mediaFilter: null,
+    subtitleSize: 38, deduplicate: false, xmltv: null, searches: []
   };
 
   function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
 
+  var personal = 'favorites progress recent searches lastChannel radioFavs taste follow reminders hideScores watchlist mediaFilter'.split(' ');
+  function storageKey(k) {
+    var viewer = personal.indexOf(k) >= 0 && get('viewer');
+    return PREFIX + (viewer ? 'viewer' + viewer + '_' : '') + k;
+  }
   function get(k) {
     try {
-      var v = localStorage.getItem(PREFIX + k);
+      var v = localStorage.getItem(storageKey(k));
       if (v != null) return JSON.parse(v);
     } catch (e) { /* ignore */ }
     return clone(DEFAULTS[k]);
   }
 
   function set(k, v) {
-    try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) { U.toast('تعذّر حفظ الإعدادات على التليفزيون'); }
+    try { localStorage.setItem(storageKey(k), JSON.stringify(v)); return true; } catch (e) { U.toast('تعذّر حفظ الإعدادات على التليفزيون'); }
   }
 
   function reset() {
-    Object.keys(DEFAULTS).forEach(function (k) { try { localStorage.removeItem(PREFIX + k); } catch (e) { /* ignore */ } });
+    Object.keys(DEFAULTS).forEach(function (k) { try { localStorage.removeItem(storageKey(k)); } catch (e) { /* ignore */ } });
   }
 
   function isFav(key) {
@@ -89,7 +95,7 @@ var Store = (function () {
     var i = -1;
     favs.forEach(function (f, idx) { if (f.key === ch.key) i = idx; });
     if (i >= 0) favs.splice(i, 1);
-    else favs.push({ key: ch.key, name: ch.name, logo: ch.logo || '', url: ch.url || '', src: ch.src, streamId: ch.streamId || null, num: ch.num || null });
+    else favs.push({ key: ch.key, name: ch.name, logo: ch.logo || '', url: ch.url || '', src: ch.src, group: ch.group, tvgId: ch.tvgId, streamId: ch.streamId || null, num: ch.num || null });
     set('favorites', favs);
     return i < 0;
   }

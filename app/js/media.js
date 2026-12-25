@@ -38,6 +38,16 @@ function mediaBrowser(root, cfg) {
     cfg.load(cat).then(function (list) {
       if (cats.current() !== cat) return;
       grid.opts.empty = 'مفيش حاجة في التصنيف ده.';
+      var filter = Store.get('mediaFilter');
+      if (filter && cat.id !== '__cont') {
+        grid.opts.empty = 'مفيش نتائج · راجع الفلترة في الإعدادات';
+        list = list.filter(function (it) {
+          var year = String(it.year || it.name).match(/(?:19|20)\d{2}/);
+          return (!filter.year || (year && +year[0] >= +filter.year)) &&
+            (!filter.rating || parseFloat(it.rating) >= +filter.rating) &&
+            (!filter.genre || ((it.genre || '') + ' ' + it.name).toLowerCase().indexOf(filter.genre.toLowerCase()) >= 0);
+        });
+      }
       grid.setItems(list, 0);
     }, function (e) { grid.opts.empty = e.message; grid.setItems([]); });
   } });

@@ -32,7 +32,7 @@ var Cloud = (function () {
       x.timeout = timeout || 15000;
       x.onload = function () {
         var j = null; try { j = JSON.parse(x.responseText); } catch (e) { /* ignore */ }
-        if (x.status >= 200 && x.status < 300) res(j); else rej(new Error((j && j.message) || ('HTTP ' + x.status)));
+        if (x.status >= 200 && x.status < 300) res(j); else rej(new Error(j && j.message === 'bad_device' ? j.message : 'HTTP ' + x.status));
       };
       x.onerror = function () { rej(new Error('network')); };
       x.ontimeout = function () { rej(new Error('timeout')); };
@@ -213,7 +213,7 @@ var Cloud = (function () {
       (s !== 'offline' ? '<div class="cl-code">' + codeBoxes() + '</div>' +
         '<div class="cl-keys">الأرقام من الريموت · <b>◀</b> يمسح رقم · <b>OK</b> تفعيل</div>' : '') +
       '<div class="cl-err">' + esc(err || '') + '</div>' +
-      '<div class="cl-dev">رقم التليفزيون: <b>' + esc(shortId() || '—') + '</b></div></div>' + sideHtml() + '</div>';
+      '<div class="cl-dev">الأزرق لإعادة الاتصال · رقم التليفزيون: <b>' + esc(shortId() || '—') + '</b></div></div>' + sideHtml() + '</div>';
   }
   var ERRORS = {
     not_found: 'الكود ده غلط. راجعه وجرّب تاني.', in_use: 'الكود ده شغال على تليفزيون تاني.', revoked: 'الكود ده موقوف.',
@@ -227,7 +227,7 @@ var Cloud = (function () {
     }).then(function (r) {
       if (!r || !r.ok) { renderAny(ERRORS[r && r.error] || 'مقدرتش أفعّل الكود.'); return; }
       typed = '';
-      return sync().then(function () { U && U.toast && U.toast('البرنامج اتفعّل. استمتع بالمشاهدة'); if (onDone) onDone(); });
+      return sync().then(function () { if (state() !== 'ok') return renderAny('اضغط الأزرق لتحديث حالة التفعيل'); U && U.toast && U.toast('البرنامج اتفعّل. استمتع بالمشاهدة'); if (onDone) onDone(); });
     }).catch(function (e) { renderAny(ERRORS[e && e.message] || ERRORS.network); });
   }
   function renderAny(err) { if (lockEl) renderLock(err); else if (panel && panel.mode === 'code') renderCode(err); }
@@ -241,7 +241,9 @@ var Cloud = (function () {
       try { Trailer.silence(); } catch (e) { /* ignore */ }
       closePanel();
     }
-    renderLock(state() === 'need' && lastErr === 'network' ? ERRORS.network : '');
+    if (App.releaseMediaModal) App.releaseMediaModal();
+    renderLock(lastErr === 'network' ? ERRORS.network : lastErr === 'timeout' ? 'انتهت مهلة الاتصال' :
+      lastErr ? 'تعذر الاتصال بخدمة التفعيل ' + (/^HTTP [0-9]+$/.test(lastErr) ? lastErr : '') : '');
   }
   function unlock() { if (lockEl) { lockEl.remove(); lockEl = null; typed = ''; } }
   function check() { if (state() === 'ok') unlock(); else lock(); }
@@ -270,7 +272,7 @@ var Cloud = (function () {
     panel.el.innerHTML = '<div class="cl-box"><div class="cl-main"><div class="cl-brand">Sobhy<b>IPTV</b></div><h1 class="cl-title">الاشتراك في البرنامج</h1>' +
       '<div class="cl-info"><span>الحالة:</span> <b>' + esc(stTxt) + '</b><br><span>نوع الاشتراك:</span> <b>' + esc(plan) + '</b><br>' +
       (l.customer ? '<span>باسم:</span> <b>' + esc(l.customer) + '</b><br>' : '') +
-      '<span>رقم التليفزيون:</span> <b style="direction:ltr;display:inline-block">' + esc(shortId()) + '</b></div>' +
+      '<span>الأزرق لإعادة الاتصال · رقم التليفزيون:</span> <b style="direction:ltr;display:inline-block">' + esc(shortId()) + '</b></div>' +
       '<span class="cl-btn' + (panel.focus === 0 ? ' on' : '') + '">ادخل كود تجديد</span><span class="cl-btn' + (panel.focus === 1 ? ' on' : '') + '">رجوع</span>' +
       '</div>' + sideHtml() + '</div>';
   }
@@ -321,6 +323,7 @@ var Cloud = (function () {
     var k = e.keyCode, d = digitKey(e), stop = function () { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); };
     if (lockEl) {
       stop();
+      if (k === KEY.BLUE) { renderLock('جاري الاتصال…'); sync(); return; }
       if (state() === 'offline') { if (k === KEY.BACK) exitApp(); return; }
       if (d !== null && typed.length < 12) { typed += d; renderLock(); if (typed.length === 12) activate(); }
       else if (k === KEY.LEFT || k === KEY.BACKSPACE || k === 403) { typed = typed.slice(0, -1); renderLock(); }
@@ -405,6 +408,11 @@ var Cloud = (function () {
     setInterval(tick, 60000);
     setInterval(check, 30000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+  };
+  api.viewerBackup = function (viewer, payload) {
+    if (!dev || !dev.id || !dev.secret || state() !== 'ok') return Promise.reject(Error('inactive'));
+    return rpc('sobhy_viewer_backup', { p_id:dev.id, p_secret:dev.secret, p_version:VERSION,
+      p_viewer:viewer, p_payload:payload });
   };
   api.syncNow = sync;
   return api;

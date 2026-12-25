@@ -60,24 +60,26 @@ function channelInfo(info, ch, onPlay) {
     '<div><div class="iname">' + U.esc(ch.name) + '</div><div class="imeta">' + U.esc(ch.group || '') + (ch.num ? ' · قناة ' + U.esc(ch.num) : '') +
     (ch.hasArchive ? ' · <span class="archive">' + ICONS.icon('history') + ' فيها إعادة</span>' : '') + '</div></div></div>' +
     '<div class="col-title"><span>دليل البرامج</span><span class="small">' + (ch.hasArchive ? 'OK على برنامج فات = إعادة' : '') + '</span></div><div class="ci-epg"></div>' +
-    '<div class="hint">OK تشغيل · <span class="key y">أصفر</span> مفضلة · <span class="key g">أخضر</span> بحث</div>';
+    '<div class="hint">OK على برنامج قادم للتذكير · <span class="key y">أصفر</span> مفضلة · <span class="key g">أخضر</span> بحث</div>';
   var box = U.$('.ci-epg', info);
-  if (!(ch.streamId && ch.src === 'sub' && IPTV.isXtream())) { box.innerHTML = '<div class="vempty small">مفيش دليل برامج للقناة دي.</div>'; return; }
+  var external = ch.tvgId && Store.get('xmltv');
+  if (!external && !(ch.streamId && ch.src === 'sub' && IPTV.isXtream())) { box.innerHTML = '<div class="vempty small">مفيش دليل برامج للقناة دي.</div>'; return; }
   var el = h('<div class="epg-list"></div>');
   box.appendChild(el);
   var list = new VList(el, { rowH: 70, focusDelay: 0, empty: 'جاري تحميل الدليل…',
     render: function (e) {
       var tag = e.now ? '<span class="ep-now">الآن</span>' : e.past ? (ch.hasArchive && e.archive ? '<span class="ep-re">' + ICONS.icon('history') + ' إعادة</span>' : '') : '';
-      return '<span class="et">' + U.esc(U.time(e.start)) + '</span><span class="nm' + (e.past ? ' past' : '') + '">' + U.esc(e.title) + '</span>' + tag;
+      return '<span class="et">' + U.esc(TVTools.time(e.start)) + '</span><span class="nm' + (e.past ? ' past' : '') + '">' + U.esc(e.title) + '</span>' + tag;
     },
     onSelect: function (e) {
+      if (+e.start > Date.now()) return TVTools.remind(ch, e);
       if (e.now || !e.past || e.match) { if (onPlay) onPlay(ch); else Player.play(ch, { kind: 'live' }); return; }
       if (!(ch.hasArchive && e.archive)) { U.toast('البرنامج ده مش متاح للإعادة'); return; }
       Player.play({ name: ch.name + ' · ' + e.title, logo: ch.logo, key: 'cu:' + ch.streamId + ':' + e.startRaw, streamId: ch.streamId, group: ch.group,
         catchup: { start: e.start, startRaw: e.startRaw, minutes: e.minutes } }, { kind: 'catchup', onClose: function () { Nav.focus(el); } });
     }
   });
-  (ch.hasArchive ? IPTV.fullEpg(ch.streamId) : IPTV.shortEpg(ch.streamId).then(function (l) {
+  (external ? TVTools.xml(ch.tvgId) : ch.hasArchive ? IPTV.fullEpg(ch.streamId) : IPTV.shortEpg(ch.streamId).then(function (l) {
     var now = Date.now();
     if (!l.length) {
       // Some providers send nothing in the short guide but fill the full one.
@@ -93,7 +95,7 @@ function channelInfo(info, ch, onPlay) {
       var pickList = (onIt.length ? onIt : games).slice().sort(function (x, y) { return x.date - y.date; }).slice(0, 12);
       if (pickList.length) U.$('.col-title .small', info).textContent = onIt.length ? 'مفيش دليل من الاشتراك · ماتشات النهارده على ' + (brand.source === 'bein' ? 'beIN' : 'القناة') : 'مفيش دليل من الاشتراك · ماتشات النهارده';
       return pickList.map(function (g) {
-        return { title: g.home.name + ' × ' + g.away.name + (g.state !== 'pre' && g.home.score !== '' ? ' (' + g.home.score + '-' + g.away.score + ')' : '') + ' · ' + g.leagueName,
+        return { title: g.home.name + ' × ' + g.away.name + (!Store.get('hideScores') && g.state !== 'pre' && g.home.score !== '' ? ' (' + g.home.score + '-' + g.away.score + ')' : '') + ' · ' + g.leagueName,
           start: g.date, now: g.state === 'in', past: g.state === 'post', match: true };
       });
     }, function () { return items; });
@@ -306,7 +308,7 @@ Screens.matches = {
           html += '<div class="league"><div class="league-h">' + U.img(m.leagueLogo, '') + U.esc(m.leagueName) + '</div>';
           lastLeague = m.league;
         }
-        var mid = m.state === 'pre' ? '<div class="score" style="font-size:34px">' + U.esc(U.time(m.date)) + '</div>' : '<div class="score">' + U.esc(m.away.score) + ' - ' + U.esc(m.home.score) + '</div>';
+        var mid = m.state === 'pre' || Store.get('hideScores') ? '<div class="score" style="font-size:34px">' + U.esc(U.time(m.date)) + '</div>' : '<div class="score">' + U.esc(m.away.score) + ' - ' + U.esc(m.home.score) + '</div>';
         html += '<div class="match' + (m.state === 'in' ? ' live' : '') + '" data-mid="' + U.esc(m.id) + '">' +
           '<div class="team">' + U.logo(m.home.logo, m.home.name, 'mt-lg') + '<span>' + U.esc(m.home.name) + '</span>' + (Follow.isTeam(m.home.id) ? '<i class="fbell">' + ICONS.icon('bell') + '</i>' : '') + '</div>' +
           '<div class="mid">' + mid + '<div class="st">' + U.esc(m.state === 'pre' ? (m.tv || 'لسه مبدأتش') : Matches.statusText(m)) + '</div></div>' +

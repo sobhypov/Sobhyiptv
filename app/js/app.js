@@ -52,8 +52,13 @@ var App = (function () {
     return { el: el, input: input };
   };
 
+  var cleanup;
+  api.releaseMediaModal = function () { if (cleanup) api.closeModal(); };
   api.modal = function (o) {
+    api.releaseMediaModal();
+    cleanup = o.cleanup;
     var box = U.$('#modal-box');
+    box.style.width = o.wide ? '92vw' : '';
     box.className = 'modal-box';
     box.innerHTML = '<h2>' + U.esc(o.title || '') + '</h2>';
     if (o.html) box.appendChild(h('<div>' + o.html + '</div>'));
@@ -73,6 +78,7 @@ var App = (function () {
   };
 
   api.closeModal = function () {
+    if (cleanup) { cleanup(); cleanup = null; }
     U.$('#modal').classList.add('hidden');
     var r = modalReturn;
     modalReturn = null;
@@ -260,6 +266,7 @@ var App = (function () {
     // Leaving the app (Home, another app): stop what plays, so the subscription's single connection
     // is free when the app opens again, and nothing plays unseen.
     var leave = function () {
+      api.releaseMediaModal();
       try { if (Player.isOpen()) Player.close(); } catch (e) { /* ignore */ }
       try { if (Radio.playing() || Radio.loading()) Radio.stop(); } catch (e) { /* ignore */ }
       try { Trailer.silence(); } catch (e) { /* ignore */ }

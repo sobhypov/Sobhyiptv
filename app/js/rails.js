@@ -19,7 +19,7 @@ var Cards = (function () {
   }
 
   function match(m) {
-    var mid = m.state === 'pre' ? '<b class="mc-time">' + U.esc(U.time(m.date)) + '</b>' : '<b class="mc-score">' + U.esc(m.away.score) + ' - ' + U.esc(m.home.score) + '</b>';
+    var mid = m.state === 'pre' || Store.get('hideScores') ? '<b class="mc-time">' + U.esc(U.time(m.date)) + '</b>' : '<b class="mc-score">' + U.esc(m.away.score) + ' - ' + U.esc(m.home.score) + '</b>';
     return '<div class="mc-league">' + U.esc(m.leagueName) + '</div>' +
       '<div class="mc-row"><span class="mc-team">' + U.logo(m.home.logo, m.home.name, 'mc-lg') + '<span>' + U.esc(m.home.name) + '</span></span>' + mid +
       '<span class="mc-team away">' + U.logo(m.away.logo, m.away.name, 'mc-lg') + '<span>' + U.esc(m.away.name) + '</span></span></div>' +

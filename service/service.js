@@ -18,7 +18,7 @@ var zlib = require('zlib');
 var os = require('os');
 var querystring = require('querystring');
 
-var VERSION = '2.0.0';
+var VERSION = '2.9.0';
 // A copy started by an older copy that found this newer code on GitHub (see the end of the file).
 var IS_CHILD = typeof __sobhyChild !== 'undefined' && __sobhyChild === true;
 var REPO = 'sobhypov/Sobhyiptv';
@@ -569,6 +569,7 @@ function remotePage() {
     '.t button{padding:0 18px;background:#2f80ed}.n{color:#9fb3d9;font-size:13px;text-align:center;line-height:1.7}' +
     '</style></head><body><div class="w"><h1>ريموت SobhyIPTV</h1>' +
     '<div class="t"><input id="q" placeholder="اكتب بحث أو أي نص وابعته للتليفزيون"><button id="send">ابعت</button></div>' +
+    '<div id="touchpad" style="touch-action:none;background:#182741;border:1px dashed #7189ac;padding:32px 8px;text-align:center;border-radius:18px">اسحب للتنقل · المس للاختيار</div>' +
     '<div class="pad">' + b('up', '▲', 'u') + b('left', '◀', 'l') + b('ok', 'OK', 'ok') + b('right', '▶', 'r') + b('down', '▼', 'd') + '</div>' +
     '<div class="g">' + b('back', 'رجوع') + b('home', 'الرئيسية') + b('menu', 'القائمة') + '</div>' +
     '<div class="g">' + b('rw', '⏪') + b('play', '⏯') + b('ff', '⏩') + '</div>' +
@@ -581,6 +582,9 @@ function remotePage() {
     '<a href="/remote/diag" style="display:block;text-align:center;padding:14px;border-radius:16px;background:#1c2234;color:#cfe;text-decoration:none;font-size:18px;margin:6px 0 10px">نتيجة فحص التشغيل</a>' +
     '<p class="n">الموبايل لازم يكون على نفس الواي فاي بتاع التليفزيون، والتطبيق مفتوح.</p></div>' +
     '<script>function k(x){if(navigator.vibrate)navigator.vibrate(15);fetch("/remote/key",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"k="+encodeURIComponent(x)}).then(function(r){if(r.status===401)location.reload()})}' +
+    'var pad=document.getElementById("touchpad"),originTouch;' +
+    'pad.ontouchstart=function(e){originTouch=e.touches.length===1?e.touches[0]:null};' +
+    'pad.ontouchend=function(e){if(!originTouch)return;var t=e.changedTouches[0],x=t.clientX-originTouch.clientX,y=t.clientY-originTouch.clientY;originTouch=null;k(Math.max(Math.abs(x),Math.abs(y))<20?"ok":Math.abs(x)>Math.abs(y)?(x>0?"right":"left"):(y>0?"down":"up"))};' +
     'document.querySelectorAll("button[data-k]").forEach(function(b){b.addEventListener("click",function(){k(b.getAttribute("data-k"))})});' +
     'function s(){var v=document.getElementById("q").value.trim();if(!v)return;fetch("/remote/text",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"t="+encodeURIComponent(v)}).then(function(r){if(r.status===401)location.reload()});document.getElementById("q").value=""}' +
     'document.getElementById("send").onclick=s;document.getElementById("q").addEventListener("keydown",function(e){if(e.key==="Enter")s()});</script></body></html>';

@@ -80,7 +80,7 @@ Screens.home = {
   matchSlide: function (m) {
     var mid = m.state === 'pre'
       ? '<div class="hm-time">' + U.esc(U.time(m.date)) + '</div><div class="hm-st">لسه مبدأتش</div>'
-      : '<div class="hm-score">' + U.esc(m.away.score) + ' <i>-</i> ' + U.esc(m.home.score) + '</div><div class="hm-st' + (m.state === 'in' ? ' live' : '') + '">' + U.esc(Matches.statusText(m)) + '</div>';
+      : Store.get('hideScores') ? '<div class="hm-score">×</div>' : '<div class="hm-score">' + U.esc(m.away.score) + ' <i>-</i> ' + U.esc(m.home.score) + '</div><div class="hm-st' + (m.state === 'in' ? ' live' : '') + '">' + U.esc(Matches.statusText(m)) + '</div>';
     return {
       html: '<div class="h-kicker"><span class="h-tag">' + U.esc(m.leagueName) + '</span>' + (m.state === 'in' ? '<span class="h-live">مباشر</span>' : '') + '</div>' +
         '<div class="h-match"><div class="hmt">' + U.logo(m.home.logo, m.home.name, 'hm-lg') + '<span>' + U.esc(m.home.name) + '</span></div><div class="hm-mid">' + mid + '</div>' +
@@ -103,7 +103,7 @@ Screens.home = {
   /* The last home screen is kept on the TV, so the app opens on it at once and then refreshes. */
   readLast: function () {
     try {
-      var raw = localStorage.getItem('sobhy_home_last');
+      var raw = localStorage.getItem('sobhy_home_last' + (Store.get('viewer') || ''));
       if (!raw) return null;
       var d = JSON.parse(raw, function (k, v) { return typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) ? new Date(v) : v; });
       if (!d || Date.now() - d.at > 3 * 86400000) return null;
@@ -113,7 +113,7 @@ Screens.home = {
     } catch (e) { return null; }
   },
   saveLast: function (data) {
-    try { localStorage.setItem('sobhy_home_last', JSON.stringify({ at: Date.now(), data: data })); } catch (e) { /* full */ }
+    try { localStorage.setItem('sobhy_home_last' + (Store.get('viewer') || ''), JSON.stringify({ at: Date.now(), data: data })); } catch (e) { /* full */ }
   },
   // Rebuilding moves the focus, so do it only while the viewer is still at the top.
   canRebuild: function () {
@@ -283,6 +283,19 @@ Screens.home = {
       : !IPTV.hasSub() ? ['daily', 'more', 'matches', 'news'] : ['picks', 'daily', 'cont', 'onnow', 'movies', 'series', 'recent', 'favs', 'matches', 'news', 'more'];
     // Something half watched: that row comes first, right under the slideshow.
     if (cont.length) order = ['cont'].concat(order.filter(function (k) { return k !== 'cont'; }));
+    var saved = Store.get('watchlist') || [];
+    if (saved.length) {
+      var ids = Object.create(null);
+      saved.forEach(function (key, i) { ids[key] = i; });
+      var titles = d.cat.movies.concat(d.cat.series).filter(function (it) {
+        return ids[it.type + ':' + it.id] != null && Cloud.allowed(it.type === 'movie' ? 'vod' : 'series');
+      });
+      if (titles.length) {
+        defs.watch = { kind: 'media', title: 'قائمتي', items: titles, render: Cards.media,
+          onSelect: function (it, i, c) { Details.open(it, c); }, onFocus: focusMedia };
+        order.unshift('watch');
+      }
+    }
     order.forEach(function (k) { self.rails.add(defs[k]); });
   }
 };

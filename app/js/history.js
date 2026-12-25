@@ -31,7 +31,7 @@ var History = (function () {
 
   function continueList() {
     var m = progressMap();
-    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.at - a.at; }).map(function (p) {
+    return Object.keys(m).map(function (k) { return m[k]; }).filter(function (p) { return p.item; }).sort(function (a, b) { return b.at - a.at; }).map(function (p) {
       var it = p.item; it.progress = p.pos / p.dur; it.pos = p.pos; it.dur = p.dur; return it;
     });
   }
@@ -72,7 +72,7 @@ var History = (function () {
   // Where a series stopped: the episode half watched, or the next one.
   function seriesState(seriesId) {
     var m = progressMap(), best = null;
-    Object.keys(m).forEach(function (k) { var p = m[k]; if (p.item.series && String(p.item.series.id) === String(seriesId) && (!best || p.at > best.at)) best = p; });
+    Object.keys(m).forEach(function (k) { var p = m[k]; if (p.item && p.item.series && String(p.item.series.id) === String(seriesId) && (!best || p.at > best.at)) best = p; });
     return best;
   }
 

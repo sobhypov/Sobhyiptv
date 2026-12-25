@@ -178,6 +178,8 @@ var Player = (function () {
   }
 
   function teardown() {
+    ++state.token;
+    state.stallAt = 0;
     clearTimeout(state.watchdog);
     state.nativeSrc = null;
     var av = avplay();
@@ -209,7 +211,7 @@ var Player = (function () {
   function startAttempt() {
     teardown();
     var step = state.chain[state.attempt];
-    var tok = ++state.token;
+    var tok = state.token;
     if (!step) {
       busy(false);
       var tried = (state.log || []).map(function (x) { return U.esc(x.name + ': ' + x.why); }).join('<br>');
@@ -249,7 +251,11 @@ var Player = (function () {
     if (step) state.log.push({ name: shortName(step), why: why.slice(0, 80) });
     state.failing = true;
     state.attempt++;
-    setTimeout(function () { state.failing = false; startAttempt(); }, 0);
+    var failedToken = state.token;
+    setTimeout(function () {
+      state.failing = false;
+      if (state.open && failedToken === state.token) startAttempt();
+    }, 0);
   }
 
   function playAV(url) {
@@ -267,13 +273,14 @@ var Player = (function () {
     av.setListener({
       onbufferingstart: function () { busy(true); },
       onbufferingcomplete: function () { busy(false); },
-      onstreamcompleted: function () { if (isVodLike()) close(); },
+      onstreamcompleted: function () { if (tk === state.token && state.open) { if (isVodLike()) ended(); else fail('انتهى البث'); } },
       oncurrentplaytime: function () { if (!state.playing) onPlaying(); },
       onerror: function (err) { fail('avplay ' + err); },
       onsubtitlechange: function (duration, text) { showSubtitle(text, duration); },
       onevent: function () { }
     });
     av.prepareAsync(function () {
+      if (!state.open || tk !== state.token) return;
       try { av.play(); onPlaying(); } catch (e) { fail(e); }
     }, function (e) { fail('prepare ' + (e && e.name)); });
   }
@@ -295,6 +302,7 @@ var Player = (function () {
     var tk = state.token;
     var fail = function (r) { if (tk === state.token) failNow(r); };
     loadScript('vendor/hls.min.js').then(function () {
+      if (!state.open || tk !== state.token) return;
       if (!window.Hls || !window.Hls.isSupported()) return fail('hls.js unsupported');
       video.classList.remove('hidden');
       AudioRoute.prepare(video, url, { mse: true });
@@ -311,6 +319,7 @@ var Player = (function () {
     var tk = state.token;
     var fail = function (r) { if (tk === state.token) failNow(r); };
     loadScript('vendor/mpegts.js').then(function () {
+      if (!state.open || tk !== state.token) return;
       var m = window.mpegts;
       if (!m || !m.getFeatureList().mseLivePlayback) return fail('mpegts unsupported');
       video.classList.remove('hidden');
@@ -354,6 +363,21 @@ var Player = (function () {
   }
 
   function updateProgress() {
+    if (state.open && state.kind === 'live' && state.playing && !state.failing && !document.hidden && !isPaused()) {
+      var pos = times().cur;
+      // AVPlay can report a constant zero on live channels with no time base.
+      if (state.engine === 'avplay' && !pos && spinner.classList.contains('hidden')) state.stallAt = 0;
+      else if (!state.stallAt || state.lastPos !== pos) {
+        state.stallAt = Date.now();
+        state.lastPos = pos;
+      } else if (Date.now() - state.stallAt > 20000 && state.recoveries < 2) {
+        state.recoveries++;
+        state.stallAt = 0;
+        U.toast('البث وقف · بنعيد الاتصال ' + state.recoveries + '/2');
+        if (state.recoveries === 1) startAttempt();
+        else fail('البث متوقف');
+      }
+    } else state.stallAt = 0;
     if (!state.open || !isVodLike()) return;
     var t = times();
     U.$('#pl-bar').style.width = t.total ? Math.min(100, t.cur / t.total * 100) + '%' : '0';
@@ -380,6 +404,7 @@ var Player = (function () {
 
   function showSubtitle(text, duration) {
     clearTimeout(state.subTimer);
+    subEl.style.fontSize = (Store.get('subtitleSize') || 38) + 'px';
     subEl.innerHTML = U.esc(U.stripHtml(text || '')).replace(/\n/g, '<br>');
     subEl.classList.toggle('hidden', !text);
     if (duration) state.subTimer = setTimeout(function () { subEl.classList.add('hidden'); }, duration);
@@ -470,11 +495,18 @@ var Player = (function () {
     var a = [];
     if (isVodLike()) {
       a.push({ ic: 'play', label: isPaused() ? 'تشغيل' : 'إيقاف مؤقت', fn: togglePause, keep: true });
+      if (state.item.type === 'episode') a.push({ ic: 'forward', label: 'تخطي ٩٠ ث', fn: function () { seekTo(times().cur + 90); } });
       a.push({ ic: 'rewind', label: '−30 ث', fn: function () { seekTo(times().cur - 30); }, keep: true });
       a.push({ ic: 'forward', label: '+30 ث', fn: function () { seekTo(times().cur + 30); }, keep: true });
     } else {
       a.push({ ic: 'swap', label: 'القناة السابقة', fn: previousChannel });
       a.push({ ic: 'star', label: Store.isFav(state.item.key) ? 'شيل من المفضلة' : 'ضيف للمفضلة', fn: toggleFav, keep: true });
+    }
+    if (state.engine !== 'avplay' && document.pictureInPictureEnabled && video.requestPictureInPicture) {
+      a.push({ ic: 'aspect', label: 'صورة داخل صورة', fn: function () {
+        var request = document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture();
+        request.catch(function () { U.toast('الجهاز منع العرض المصغر'); });
+      } });
     }
     a.push({ ic: 'audio', label: 'الصوت', fn: function () { openPanel('الصوت', tracksOptions('audio')); } });
     a.push({ ic: 'cc', label: 'الترجمة', fn: function () { openPanel('الترجمة', tracksOptions('text')); } });
@@ -614,6 +646,7 @@ var Player = (function () {
       state.prev = { item: state.item, list: state.list, index: state.index };
     }
     saveProgress();
+    state.recoveries = 0;
     state.item = item;
     state.list = opts.list || null;
     state.index = opts.index || 0;
