@@ -61,7 +61,7 @@ var Player = (function () {
       var e = video.error;
       fail('native error ' + (e ? e.code : '?') + (e && e.message ? ' ' + e.message : ''));
     });
-    video.addEventListener('ended', function () { if (state.kind !== 'live') close(); });
+    video.addEventListener('ended', function () { if (state.kind !== 'live') ended(); });
   }
 
   function busy(on) { spinner.classList.toggle('hidden', !on); }
@@ -561,6 +561,35 @@ var Player = (function () {
       '<div class="pr-btns"><div class="pr-b on">' + ICONS.icon('play') + ' كمّل من ' + U.dur(p.pos) + '</div><div class="pr-b">من الأول</div></div>';
     promptEl.classList.remove('hidden');
     busy(false);
+  }
+
+  /* End of an episode: offer the next one, which starts by itself after a few seconds. */
+  function ended() {
+    var it = state.item;
+    if (!it || it.type !== 'episode' || !it.series) { close(); return; }
+    saveProgress();
+    var t = times();
+    History.saveProgress(it, t.total || 1e9, t.total || 1e9);
+    var next = { type: 'nextep', key: 'next:' + it.series.id, series: it.series, season: it.season, epIndex: (it.epIndex || 0) + 1, name: it.series.name };
+    var left = 8;
+    var cb = state.onClose;
+    state.prompt = { index: 0, go: function (yes) {
+      clearInterval(state.nextTimer);
+      if (yes) { state.onClose = null; close(); History.resume(next, cb); } else close();
+    } };
+    var draw = function () {
+      promptEl.innerHTML = '<div class="pr-title">الحلقة الجاية من ' + U.esc(it.series.name) + '</div><div class="pr-sub">بتبدأ بعد ' + left + ' ثواني</div>' +
+        '<div class="pr-btns"><div class="pr-b' + (state.prompt.index === 0 ? ' on' : '') + '">' + ICONS.icon('play') + ' شغّلها دلوقتي</div><div class="pr-b' + (state.prompt.index === 1 ? ' on' : '') + '">خروج</div></div>';
+    };
+    draw();
+    promptEl.classList.remove('hidden');
+    clearInterval(state.nextTimer);
+    state.nextTimer = setInterval(function () {
+      if (!state.prompt) { clearInterval(state.nextTimer); return; }
+      left--;
+      if (left <= 0) { var pr = state.prompt; state.prompt = null; promptEl.classList.add('hidden'); pr.go(pr.index === 0); return; }
+      draw();
+    }, 1000);
   }
 
   function promptKey(k) {

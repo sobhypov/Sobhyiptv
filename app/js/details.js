@@ -149,6 +149,17 @@ var Details = (function () {
     var btns = U.$('.dt-btns', el);
     var b1 = h('<div class="hbtn primary focusable" data-autofocus>' + ICONS.icon('play') + ' ' + (series ? 'المواسم والحلقات' : prog && prog.pos > 60 ? 'كمّل من ' + U.dur(prog.pos) : 'شاهد الآن') + '</div>');
     Nav.make(b1, function () { primary(); });
+    // A series already started: a first button that goes on from there (or with the next episode).
+    var st = series ? History.seriesState(it.id) : null;
+    if (st) {
+      var nx = st.item.type === 'nextep';
+      var bc = h('<div class="hbtn primary focusable">' + ICONS.icon('play') + ' ' + (nx ? 'الحلقة الجاية' : 'كمّل ' + U.esc(st.item.epLabel || '') + ' من ' + U.dur(st.pos)) + '</div>');
+      Nav.make(bc, function () { var back = Nav.current(); History.resume(st.item, function () { if (isOpen()) Nav.focus(back); }); });
+      btns.appendChild(bc);
+      b1.classList.remove('primary');
+      b1.removeAttribute('data-autofocus');
+      bc.setAttribute('data-autofocus', '');
+    }
     btns.appendChild(b1);
     var b2 = h('<div class="hbtn focusable dt-tr hidden">' + ICONS.icon('trailer') + ' الإعلان</div>');
     Nav.make(b2, function () { fullTrailer(); });
@@ -158,7 +169,7 @@ var Details = (function () {
     el.classList.add('show');
     var inner = U.$('.dt-inner', el);
     Nav.scroller(U.$('.dt-scroll', el), inner);
-    Nav.focus(b1);
+    Nav.focus(U.$('.dt-btns [data-autofocus]', el) || b1);
     Catalog.details(it).then(function (d) {
       if (item !== it) return;
       data = d;

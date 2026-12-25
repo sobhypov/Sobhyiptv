@@ -88,12 +88,16 @@ function markNew(list) {
 function withNew(cats, kind) {
   return within(Catalog.load(false), 6000, { movies: [], series: [] }).then(function (cat) {
     var fresh = markNew((cat[kind] || []).slice()).filter(function (x) { return x.isNew; });
-    if (!fresh.length) return cats;
+    // "كمّل المشاهدة" first: what was left half way (and, for series, the next episode).
+    var cont = History.continueList().filter(function (it) { return kind === 'series' ? (it.type === 'episode' || it.type === 'nextep') : (it.type === 'movie' || !it.type); })
+      .map(function (it) { var o = Object.assign({}, it); o._cont = true; if (o.series) o.name = o.series.name + (o.type === 'nextep' ? ' · الحلقة الجاية' : ' · ' + (o.epLabel || '')); return o; });
+    var top = cont.length ? [{ id: '__cont', name: 'كمّل المشاهدة', items: cont }] : [];
+    if (!fresh.length) return top.concat(cats);
     var ids = {};
     fresh.forEach(function (x) { if (x.cat != null) ids[String(x.cat)] = 1; });
     var out = cats.map(function (c) { var o = Object.assign({}, c); o.isNew = !!ids[String(c.id)]; return o; });
     out.unshift({ id: '__new', name: kind === 'series' ? 'الجديد (حلقات ومسلسلات)' : 'الجديد', isNew: true, items: fresh });
-    return out;
+    return top.concat(out);
   });
 }
 
@@ -106,11 +110,11 @@ Screens.vod = {
     self.ui = mediaBrowser(root, {
       type: 'movie', catTitle: 'تصنيفات الأفلام',
       load: function (cat) {
-        if (cat.id === '__new') return Promise.resolve(cat.items);
+        if (cat.id === '__new' || cat.id === '__cont') return Promise.resolve(cat.items);
         return IPTV.loadVod(cat.id).then(function (l) { return markNew(l.map(function (x) { x.type = 'movie'; return x; })); });
       },
       hint: 'OK للتفاصيل والإعلان',
-      onSelect: function (it) { Trailer.stopStage(); Details.open(it, self.ui.grid.el); }
+      onSelect: function (it) { Trailer.stopStage(); if (it._cont) { History.resume(it, function () { Nav.focus(self.ui.grid.el); }); return; } Details.open(it, self.ui.grid.el); }
     });
     U.loading(true);
     IPTV.loadVodCats().then(function (c) {
@@ -143,10 +147,11 @@ Screens.series = {
     self.ui = mediaBrowser(self.root, {
       type: 'series', catTitle: 'تصنيفات المسلسلات', hint: 'OK للمواسم والحلقات',
       load: function (cat) {
-        if (cat.id === '__new') return Promise.resolve(cat.items);
+        if (cat.id === '__new' || cat.id === '__cont') return Promise.resolve(cat.items);
         return IPTV.loadSeries(cat.id).then(function (l) { return markNew(l.map(function (x) { x.type = 'series'; return x; })); });
       },
       onSelect: function (it) {
+        if (it._cont) { History.resume(it, function () { Nav.focus(self.ui.grid.el); }); return; }
         self.lastPos = { catIndex: self.ui.cats.index, item: self.ui.grid.index };
         self.showEpisodes(it);
       }
@@ -185,8 +190,9 @@ Screens.series = {
     var eps = new VList(epEl, { rowH: 84, empty: 'مفيش حلقات',
       render: function (ep) { return '<span class="num">' + U.esc(ep.num || '') + '</span>' + (ep.img ? U.img(ep.img, 'lg wide') : '') + '<span class="nm">' + U.esc(ep.name) + '</span>'; },
       onFocusItem: function (ep) { if (ep.plot) U.$('.ms-plot', wrap).textContent = ep.plot; },
-      onSelect: function (ep) {
-        Player.play({ name: series.name + ' - ' + ep.name, logo: ep.img || series.logo, key: 'ep:' + ep.id, playUrl: IPTV.episodeUrl(ep), type: 'episode' }, { kind: 'vod', onClose: function () { Nav.focus(epEl); } });
+      onSelect: function (ep, i) {
+        var s = seasons.current();
+        Player.play(History.episodeItem(series, s, i), { kind: 'vod', onClose: function () { Nav.focus(epEl); } });
       }
     });
     var seasons = new VList(catEl, { rowH: 66, render: simpleRow, onSelect: function () { Nav.focus(epEl); },

@@ -186,8 +186,27 @@ Screens.home = {
     if (t.hero === 'matches') slides = matches.concat(media.slice(0, 4));
     else slides = media.length ? media : matches.slice(0, 3).concat(news.slice(0, 2));
     if (!IPTV.hasSub()) slides.unshift(self.welcomeSlide());
+    // The first slide picks up where the viewer stopped.
+    var last = History.continueList()[0];
+    if (last && IPTV.hasSub()) slides.unshift(self.continueSlide(last));
     if (!slides.length) slides = [self.welcomeSlide()];
     return slides;
+  },
+
+  continueSlide: function (it) {
+    var self = this;
+    var next = it.type === 'nextep';
+    var left = it.dur ? Math.max(0, it.dur - it.pos) : 0;
+    return {
+      item: it,
+      kicker: '<span class="h-tag">كمّل المشاهدة</span><span class="h-ago">' + (next ? 'الحلقة الجاية' : 'وقفت عند ' + U.esc(U.dur(it.pos)) + (left ? ' · فاضل ' + U.esc(U.dur(left)) : '')) + '</span>',
+      title: (it.series ? it.series.name : Ratings.clean(it.name).title || it.name),
+      meta: it.epLabel && !next ? '<span class="chip plain">' + U.esc(it.epLabel) + '</span>' : '',
+      plot: next ? 'خلصت الحلقة اللي فاتت. اضغط علشان تبدأ اللي بعدها.' : '',
+      bg: it.backdrop || it.logo || '', bgPos: 'center 30%', poster: it.backdrop ? '' : it.logo,
+      primary: { label: next ? 'شغّل الحلقة الجاية' : 'كمّل المشاهدة', fn: function () { History.resume(it, function () { App.go('home'); }); } },
+      secondary: { label: 'كل اللي بتتفرج عليه', fn: function () { var r = U.$('.rail[data-k="cont"]'); var c = r && U.$('.focusable', r); if (c) Nav.focus(c); } }
+    };
   },
 
   dailyInfo: function (it) {
@@ -226,8 +245,10 @@ Screens.home = {
     var dailyItems = dl ? ['prayer', 'weather', 'gold', 'usd'].map(function (k) { return { kind: k, data: dl }; }) : [];
     var recent = History.recentChannels();
     var defs = {
-      cont: { kind: 'media', title: 'كمّل المشاهدة', items: cont, render: function (it) { return Cards.media(it) + '<span class="cprog"><i style="width:' + Math.round((it.progress || 0) * 100) + '%"></i></span>'; },
-        onSelect: function (it, i, c) { Player.play(it, { kind: 'vod', onClose: function () { App.go('home'); } }); } },
+      cont: { key: 'cont', kind: 'media', title: 'كمّل المشاهدة', note: 'من حيث وقفت، والحلقة الجاية', items: cont, render: function (it) {
+          var lbl = it.type === 'nextep' ? 'الحلقة الجاية' : 'وقفت عند ' + U.dur(it.pos);
+          return Cards.media(it) + '<span class="cont-lbl">' + U.esc(lbl) + '</span><span class="cprog"><i style="width:' + Math.round((it.progress || 0) * 100) + '%"></i></span>'; },
+        onSelect: function (it, i, c) { History.resume(it, function () { App.go('home'); }); } },
       recent: { kind: 'channel', title: 'شاهدت مؤخراً', items: recent, render: Cards.channel,
         onSelect: function (ch, i, c) { Player.play(ch, { list: recent, index: i, kind: 'live', onClose: function () { Nav.focus(c); } }); } },
       movies: { kind: 'media', title: 'أفلام أضيفت حديثاً', items: mark(d.cat.movies), render: Cards.media,
@@ -260,6 +281,8 @@ Screens.home = {
     };
     var order = t.hero === 'matches' ? ['matches', 'daily', 'onnow', 'picks', 'recent', 'favs', 'cont', 'movies', 'series', 'news', 'more']
       : !IPTV.hasSub() ? ['daily', 'more', 'matches', 'news'] : ['picks', 'daily', 'cont', 'onnow', 'movies', 'series', 'recent', 'favs', 'matches', 'news', 'more'];
+    // Something half watched: that row comes first, right under the slideshow.
+    if (cont.length) order = ['cont'].concat(order.filter(function (k) { return k !== 'cont'; }));
     order.forEach(function (k) { self.rails.add(defs[k]); });
   }
 };

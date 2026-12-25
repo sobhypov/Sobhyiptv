@@ -95,7 +95,7 @@ function Rails(container, opts) {
 
 Rails.prototype.add = function (r) {
   if (!r.items || !r.items.length) return null;
-  var row = h('<div class="rail rail-' + r.kind + '"><div class="rail-h">' + U.esc(r.title) + (r.note ? '<span class="rail-note">' + U.esc(r.note) + '</span>' : '') + '</div>' +
+  var row = h('<div class="rail rail-' + r.kind + '"' + (r.key ? ' data-k="' + r.key + '"' : '') + '><div class="rail-h">' + U.esc(r.title) + (r.note ? '<span class="rail-note">' + U.esc(r.note) + '</span>' : '') + '</div>' +
     '<div class="rail-view"><div class="rail-track"></div></div></div>');
   var view = U.$('.rail-view', row), track = U.$('.rail-track', row);
   Rails.hscroll(view, track);

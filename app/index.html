@@ -990,6 +990,7 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
 .dg-w { color: var(--t2); font-size: 15px; direction: auto; overflow-wrap: anywhere; }
 .dg-acts { padding-top: 10px; display: flex; gap: 20px; align-items: center; }
 .dg-done { margin: 8px 4px; color: var(--t2); font-size: 16px; break-inside: avoid; }
+.card .cont-lbl { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; padding: 3px 12px; border-radius: 999px; font-size: 17px; font-weight: 800; color: #0b0d12; background: var(--ac); box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 </style>
   <!-- Samsung TV APIs (AVPlay). Ignored where the TV does not provide them. -->
   <script src="$WEBAPIS/webapis/webapis.js"></script>
@@ -1053,45 +1054,45 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="toast" class="hidden"></div>
   <div id="screen-off" class="hidden"></div>
 
-  <script src="vendor/qrcode.js?v=2.7.0"></script>
-  <script src="js/util.js?v=2.7.0"></script>
-  <script src="js/logos.js?v=2.7.0"></script>
-  <script src="js/audioroute.js?v=2.7.0"></script>
-  <script src="js/fuzzy.js?v=2.7.0"></script>
-  <script src="js/icons.js?v=2.7.0"></script>
-  <script src="js/themes.js?v=2.7.0"></script>
-  <script src="js/store.js?v=2.7.0"></script>
-  <script src="js/net.js?v=2.7.0"></script>
-  <script src="js/nav.js?v=2.7.0"></script>
-  <script src="js/vlist.js?v=2.7.0"></script>
-  <script src="js/iptv.js?v=2.7.0"></script>
-  <script src="js/history.js?v=2.7.0"></script>
-  <script src="js/parental.js?v=2.7.0"></script>
-  <script src="js/player.js?v=2.7.0"></script>
-  <script src="js/matches.js?v=2.7.0"></script>
-  <script src="js/news.js?v=2.7.0"></script>
-  <script src="js/ratings.js?v=2.7.0"></script>
-  <script src="js/catalog.js?v=2.7.0"></script>
-  <script src="js/daily.js?v=2.7.0"></script>
-  <script src="js/follow.js?v=2.7.0"></script>
-  <script src="js/promo.js?v=2.7.0"></script>
-  <script src="js/ads.js?v=2.7.0"></script>
-  <script src="js/hero.js?v=2.7.0"></script>
-  <script src="js/rails.js?v=2.7.0"></script>
-  <script src="js/screens.js?v=2.7.0"></script>
-  <script src="js/home.js?v=2.7.0"></script>
-  <script src="js/media.js?v=2.7.0"></script>
-  <script src="js/radio.js?v=2.7.0"></script>
-  <script src="js/details.js?v=2.7.0"></script>
-  <script src="js/search.js?v=2.7.0"></script>
-  <script src="js/tables.js?v=2.7.0"></script>
-  <script src="js/library.js?v=2.7.0"></script>
-  <script src="js/person.js?v=2.7.0"></script>
-  <script src="js/kids.js?v=2.7.0"></script>
-  <script src="js/remote.js?v=2.7.0"></script>
-  <script src="js/diag.js?v=2.7.0"></script>
-  <script src="js/settings.js?v=2.7.0"></script>
-  <script src="js/account.js?v=2.7.0"></script>
-  <script src="js/app.js?v=2.7.0"></script>
+  <script src="vendor/qrcode.js?v=2.7.1"></script>
+  <script src="js/util.js?v=2.7.1"></script>
+  <script src="js/logos.js?v=2.7.1"></script>
+  <script src="js/audioroute.js?v=2.7.1"></script>
+  <script src="js/fuzzy.js?v=2.7.1"></script>
+  <script src="js/icons.js?v=2.7.1"></script>
+  <script src="js/themes.js?v=2.7.1"></script>
+  <script src="js/store.js?v=2.7.1"></script>
+  <script src="js/net.js?v=2.7.1"></script>
+  <script src="js/nav.js?v=2.7.1"></script>
+  <script src="js/vlist.js?v=2.7.1"></script>
+  <script src="js/iptv.js?v=2.7.1"></script>
+  <script src="js/history.js?v=2.7.1"></script>
+  <script src="js/parental.js?v=2.7.1"></script>
+  <script src="js/player.js?v=2.7.1"></script>
+  <script src="js/matches.js?v=2.7.1"></script>
+  <script src="js/news.js?v=2.7.1"></script>
+  <script src="js/ratings.js?v=2.7.1"></script>
+  <script src="js/catalog.js?v=2.7.1"></script>
+  <script src="js/daily.js?v=2.7.1"></script>
+  <script src="js/follow.js?v=2.7.1"></script>
+  <script src="js/promo.js?v=2.7.1"></script>
+  <script src="js/ads.js?v=2.7.1"></script>
+  <script src="js/hero.js?v=2.7.1"></script>
+  <script src="js/rails.js?v=2.7.1"></script>
+  <script src="js/screens.js?v=2.7.1"></script>
+  <script src="js/home.js?v=2.7.1"></script>
+  <script src="js/media.js?v=2.7.1"></script>
+  <script src="js/radio.js?v=2.7.1"></script>
+  <script src="js/details.js?v=2.7.1"></script>
+  <script src="js/search.js?v=2.7.1"></script>
+  <script src="js/tables.js?v=2.7.1"></script>
+  <script src="js/library.js?v=2.7.1"></script>
+  <script src="js/person.js?v=2.7.1"></script>
+  <script src="js/kids.js?v=2.7.1"></script>
+  <script src="js/remote.js?v=2.7.1"></script>
+  <script src="js/diag.js?v=2.7.1"></script>
+  <script src="js/settings.js?v=2.7.1"></script>
+  <script src="js/account.js?v=2.7.1"></script>
+  <script src="js/app.js?v=2.7.1"></script>
 </body>
 </html>
