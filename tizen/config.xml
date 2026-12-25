@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://github.com/sobhypov/sobhyiptv" version="2.7.2" viewmodes="maximized">
+    <access origin="*" subdomains="true"></access>
+    <tizen:application id="SbhyIPTV01.SobhyIPTV" package="SbhyIPTV01" required_version="3.0"/>
+    <author href="https://github.com/sobhypov/sobhyiptv">SobhyPOV</author>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <feature name="http://tizen.org/feature/web.service"/>
+    <icon src="icon.png"/>
+    <name>SobhyIPTV</name>
+    <description>SobhyIPTV: IPTV player for your own Xtream / M3U subscription, free channels, matches, tables, radio and news.</description>
+    <tizen:metadata key="http://samsung.com/tv/metadata/html5.4k.support" value="true"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.audio"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+    <tizen:privilege name="http://tizen.org/privilege/unlimitedstorage"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:service id="SbhyIPTV01.Service">
+        <tizen:content src="service/tizen-entry.js"/>
+        <tizen:name>SobhyIPTVService</tizen:name>
+        <tizen:description>SobhyIPTV background service (local proxy, phone page, logos)</tizen:description>
+    </tizen:service>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

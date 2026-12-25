@@ -86,6 +86,16 @@ var Net = (function () {
     return m ? decodeURIComponent(m[1]) : '';
   }
   api.kickService = function () {
+    // The app installed on its own (its own icon): start its Tizen background service.
+    if (window.__SOBHY_STANDALONE) {
+      api.tb.status = 'standalone';
+      try {
+        var pkg = tizen.application.getCurrentApplication().appInfo.packageId;
+        tizen.application.launchAppControl(new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), pkg + '.Service',
+          function () { api.tb.status = 'standalone: started'; }, function (e) { api.tb.status = 'standalone: ' + (e && e.message); });
+      } catch (e) { api.tb.status = 'standalone: ' + e.message; }
+      return;
+    }
     var name = moduleName();
     if (!name || typeof WebSocket === 'undefined') { api.tb.status = 'not under TizenBrew'; return; }
     api.tb.asked++;

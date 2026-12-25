@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>SobhyIPTV</title>
+  <style>html,body{margin:0;background:#0b0d12;color:#fff;font-family:sans-serif}#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;letter-spacing:1px}#boot b{color:#7c9cff}</style>
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
+  <script>
+/*
+ * SobhyIPTV installed as its own TV app. This page stays the app's page (so the TV's own
+ * features keep working) and fills itself with the newest SobhyIPTV from GitHub, so a new
+ * version arrives without installing again. With no internet it uses the copy inside the app.
+ */
+window.__SOBHY_STANDALONE = true;
+(function () {
+  var REPO = 'sobhypov/sobhyiptv';
+  var LOCAL = 'app/';
+
+  // Start the background service early (phone page, logos, local proxy).
+  try {
+    var pkg = tizen.application.getCurrentApplication().appInfo.packageId;
+    tizen.application.launchAppControl(new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), pkg + '.Service', function () {}, function () {});
+  } catch (e) { /* not on a TV */ }
+
+  function get(url, ms, ok, fail) {
+    var x = new XMLHttpRequest(), done = false;
+    var end = function (f, v) { if (!done) { done = true; f(v); } };
+    try {
+      x.open('GET', url, true);
+      x.timeout = ms;
+      x.onload = function () { if (x.status >= 200 && x.status < 300 && x.responseText) end(ok, x.responseText); else end(fail); };
+      x.onerror = x.ontimeout = function () { end(fail); };
+      x.send();
+    } catch (e) { end(fail); }
+  }
+
+  function boot(base, html) {
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var head = document.head;
+    var b = document.createElement('base'); b.href = base; head.insertBefore(b, head.firstChild);
+    var scripts = [];
+    Array.prototype.forEach.call(doc.head.children, function (n) {
+      if (n.tagName === 'SCRIPT') { scripts.push(n); return; }
+      if (n.tagName === 'TITLE' || (n.tagName === 'META' && n.getAttribute('charset'))) return;
+      head.appendChild(document.importNode(n, true));
+    });
+    Array.prototype.forEach.call(doc.documentElement.attributes, function (a) { document.documentElement.setAttribute(a.name, a.value); });
+    Array.prototype.forEach.call(doc.body.querySelectorAll('script'), function (s) { scripts.push(s); s.parentNode.removeChild(s); });
+    document.body.innerHTML = doc.body.innerHTML;
+    Array.prototype.forEach.call(doc.body.attributes, function (a) { document.body.setAttribute(a.name, a.value); });
+    scripts.forEach(function (s) {
+      var src = s.getAttribute('src');
+      if (src && src.indexOf('$WEBAPIS') === 0) return;   // already loaded above
+      if (!src && /location\.replace|\/module\//.test(s.textContent)) return;   // TizenBrew-only update step
+      var n = document.createElement('script');
+      if (src) { n.src = src; n.async = false; } else n.text = s.textContent;
+      document.body.appendChild(n);
+    });
+  }
+
+  function local() { get(LOCAL + 'index.html', 4000, function (t) { boot(LOCAL, t); }, function () { document.getElementById('boot').textContent = 'تعذّر فتح التطبيق'; }); }
+
+  function fromSha(sha) {
+    var base = 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + sha.slice(0, 7) + '/app/';
+    get(base + 'index.html', 7000, function (t) {
+      if (t.indexOf('js/app.js') < 0) return local();
+      try { localStorage.setItem('sobhy_wgt_sha', sha); } catch (e) { /* ignore */ }
+      boot(base, t);
+    }, local);
+  }
+
+  var known = '';
+  try { known = localStorage.getItem('sobhy_wgt_sha') || ''; } catch (e) { /* ignore */ }
+  get('https://api.github.com/repos/' + REPO + '/commits/main', 3500, function (t) {
+    var sha = ''; try { sha = JSON.parse(t).sha || ''; } catch (e) { /* ignore */ }
+    if (/^[0-9a-f]{40}$/.test(sha)) fromSha(sha); else if (known) fromSha(known); else local();
+  }, function () { if (known) fromSha(known); else local(); });
+})();
+  </script>
+</head>
+<body><div id="boot">Sobhy<b>IPTV</b></div></body>
+</html>

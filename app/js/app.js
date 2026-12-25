@@ -286,4 +286,6 @@ var App = (function () {
   return api;
 })();
 
-window.addEventListener('load', function () { App.start(); });
+// The standalone TV app loads these files after the page has loaded, so start at once there.
+if (window.__SOBHY_STANDALONE && document.readyState === 'complete') App.start();
+else window.addEventListener('load', function () { App.start(); });

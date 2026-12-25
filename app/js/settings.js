@@ -82,7 +82,7 @@ Screens.settings = {
     var self = this;
     self.inner.innerHTML = '';
     var keepFocus = Nav.current() && self.inner.contains(Nav.current()) ? Nav.current().textContent : null;
-    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.7.1 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
+    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.7.2 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
