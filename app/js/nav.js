@@ -111,8 +111,19 @@ var Nav = (function () {
   api.move = function (dir) {
     var items = api.items();
     if (!current || items.indexOf(current) < 0) { api.ensure(); return true; }
+    if(current._vlist && dir==='down' && current._vlist.index===current._vlist.items.length-1){
+      var player=U.$('#dev-floating-player:not(.dev-hidden) .dev-mini-open');
+      if(player){api.focus(player);return true;}
+    }
+    if(current.classList.contains('dev-mini-open') && dir==='up'){
+      var list=U.$('.devotional-page .vlist');
+      if(list){api.focus(list);return true;}
+    }
     var a = current.getBoundingClientRect();
     var best = null;
+    // Vertical navigation inside the audio library stays in that page.
+    var page=current.closest ? current.closest('.devotional-page') : null;
+    if(page && (dir==='up'||dir==='down'))items=items.filter(function(el){return page.contains(el);});
     var box = scrollBox(current);
     if (box && (dir === 'up' || dir === 'down')) {
       best = pick(dir, items, a, items.filter(function (el) { return box.contains(el); }));
@@ -143,6 +154,7 @@ var Nav = (function () {
     var dir = api.dirOf(code);
     if (dir) {
       if (current && current._vlist && (dir === 'up' || dir === 'down')) {
+        if(!current._vlist.items.length)return true;
         if (current._vlist.move(dir === 'up' ? -1 : 1)) return true;
       }
       if (current && current._vlist && current._vlist.horizontal && (dir === 'left' || dir === 'right')) {

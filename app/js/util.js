@@ -102,9 +102,9 @@ var U = (function () {
   }
   function chLogo(src, name, cls) {
     var badge = chBadge(name);
-    if (!src && typeof Logos !== 'undefined') src = Logos.get(name);
+    if (typeof Logos !== 'undefined') src = Logos.src(Logos.get(name) || src);
     if (!src) return '<span class="chl ' + (cls || '') + ' off" data-n="' + esc(name) + '">' + badge + '</span>';
-    return '<span class="chl ' + (cls || '') + '"><img src="' + esc(src) + '" onerror="this.parentNode.classList.add(\'off\');this.remove()" alt="">' + badge + '</span>';
+    return '<span class="chl ' + (cls || '') + '" data-n="' + esc(name) + '"><img src="' + esc(src) + '" alt="">' + badge + '</span>';
   }
   function logo(src, name, cls, fb) {
     var ini = '<i>' + (fb || esc(initials(name))) + '</i>';

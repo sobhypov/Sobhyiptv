@@ -1,9 +1,9 @@
 {
   "name": "sobhyiptv",
-  "version": "2.9.2",
-  "description": "SobhyIPTV: مشغّل IPTV (Xtream / M3U) وقنوات مجانية وماتشات وجداول وراديو وأخبار لتليفزيونات سامسونج عن طريق TizenBrew",
+  "version": "2.9.12",
+  "description": "Grinta IPTV: مشغّل IPTV (Xtream / M3U) وقنوات مجانية وماتشات وجداول وراديو وأخبار لتليفزيونات سامسونج عن طريق TizenBrew",
   "packageType": "app",
-  "appName": "SobhyIPTV",
+  "appName": "Grinta IPTV",
   "appPath": "app/index.html",
   "serviceFile": "service/service.js",
   "keys": [

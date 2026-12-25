@@ -33,13 +33,13 @@ Screens.home = {
 
   placeholderSlide: function () {
     if (!IPTV.hasSub()) return this.welcomeSlide();
-    return { kicker: 'SobhyIPTV', title: 'بجهّز الجديد على اشتراكك…', plot: 'أحدث الأفلام والمسلسلات وماتشات النهارده هتظهر هنا خلال ثواني.' };
+    return { kicker: 'Grinta IPTV', title: 'بجهّز الجديد على اشتراكك…', plot: 'أحدث الأفلام والمسلسلات وماتشات النهارده هتظهر هنا خلال ثواني.' };
   },
 
   welcomeSlide: function () {
     return {
       kicker: 'أهلاً بيك',
-      title: 'SobhyIPTV: كل التليفزيون في مكان واحد',
+      title: 'Grinta IPTV: كل التليفزيون في مكان واحد',
       plot: 'ضيف اشتراك IPTV بتاعك (Xtream أو M3U) وهتلاقي هنا أحدث الأفلام والمسلسلات، ومعاها الماتشات والأخبار والقنوات المجانية.',
       primary: { label: 'ضيف اشتراكك', fn: function () { App.go('account'); } },
       secondary: { label: 'القنوات المجانية', fn: function () { App.go('free'); } }

@@ -8,7 +8,7 @@ var Net = (function () {
   /* An old copy of the service from an earlier launch can hold 8085 and not step down; a new copy
      then takes 8095. Ask both, and use the newest. */
   var PROXIES = ['http://127.0.0.1:8085', 'http://127.0.0.1:8095'];
-  var WANT = '2.9.0';
+  var WANT = '2.9.6';
   function newer(a, b) {
     var x = String(a || '0').split('.'), y = String(b || '0').split('.');
     for (var i = 0; i < 3; i++) { var d = (Number(x[i]) || 0) - (Number(y[i]) || 0); if (d) return d > 0; }

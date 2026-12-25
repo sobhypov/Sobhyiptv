@@ -94,12 +94,8 @@ var Diag = (function () {
     add({ name: 'MSE (للمشغّلات الإضافية)', ok: !!window.MediaSource, why: window.MediaSource ? 'متاح' : 'مش متاح' });
 
     }).then(function () {
-      if (!Net.proxy) return;
-      return Net.local('/logos-status', 4000).then(function (st) {
-        var have = typeof Logos !== 'undefined' ? Logos.count() : 0;
-        add({ name: 'لوجوهات القنوات', ok: !!st.loaded && have > 0,
-          why: (st.loaded ? 'القائمة اتقرت (' + st.count + ' لوجو)' : st.loading ? 'الخدمة لسه بتقرا قائمة اللوجوهات' : 'القائمة ماتقرتش' + (st.error ? ': ' + st.error : '')) + ' · لقيت ' + have + ' لوجو لقنواتك' + (Logos.stats.error ? ' · ' + Logos.stats.error : '') });
-      }, function () { add({ name: 'لوجوهات القنوات', ok: false, why: 'الخدمة دي قديمة ومفيهاش اللوجوهات (نسخة ' + (Net.status.version || '?') + ')' }); });
+      var ls = Logos.stats;
+      add({ name: 'شعارات القنوات', ok: ls.found > 0, why: 'روابط متاحة لـ ' + ls.found + ' من ' + ls.asked + ' قناة · مرات عرض ناجحة ' + ls.loaded + ' · تعذر التحميل ' + ls.failed + ' ' + ls.error });
     }).then(function () {
       sec('النت');
       return Promise.all([
@@ -241,7 +237,7 @@ var Diag = (function () {
     if (!Net.proxy) return;
     try {
       fetch(Net.proxy + '/diag-share', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ at: Date.now(), app: '2.9.2', items: list }) }).catch(function () {});
+        body: JSON.stringify({ at: Date.now(), app: '2.9.6', items: list }) }).catch(function () {});
     } catch (e) { /* ignore */ }
   }
 

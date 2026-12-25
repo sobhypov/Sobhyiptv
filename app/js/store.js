@@ -58,6 +58,8 @@ var Store = (function () {
     goalAlerts: true,
     trailers: true,
     leagueChannel: {},
+    devotionalPrefs: {}, devotionalFavs: [], devotionalRecent: [], devotionalLists: [], devotionalProgress: {},
+    newsPrefs: { politics: true, sports: true, arts: true, movies: true, series: true, other: true },
     radioFavs: [],
     watchlist: [], reminders: [], hideScores: false, mediaFilter: null,
     subtitleSize: 38, deduplicate: false, xmltv: null, searches: []

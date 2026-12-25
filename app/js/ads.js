@@ -6,11 +6,12 @@
 var Ads = (function () {
   var REMOTE_DEFAULT = 'https://raw.githubusercontent.com/sobhypov/sobhyiptv/main/ads.json';
   var CACHE = 'lawhati_ads_remote';
-  var remote = null;
+  var remote = null, attempted = 0, attemptedUrl = '';
 
   function cfg() {
     var c = Store.get('adsCfg') || {};
-    if (c.mode !== 'ads') c.mode = 'news';   // news | ads
+    if (!c.scheduleVersion) { c.mode = 'auto'; c.scheduleVersion = 1; Store.set('adsCfg', c); }
+    if (!c.mode) c.mode = 'auto';   // news | ads
     if (!c.speed) c.speed = 'normal';        // slow | normal | fast
     if (!c.url) c.url = REMOTE_DEFAULT;
     if (!c.label) c.label = 'إعلانات';
@@ -27,16 +28,18 @@ var Ads = (function () {
     var list = Array.isArray(j) ? j : (j && Array.isArray(j.ads) ? j.ads : []);
     return list.slice(0, 30).map(function (a) {
       if (typeof a === 'string') return { text: clean(a), on: true };
-      return { text: clean(a && a.text), on: a && a.on !== false, from: String((a && a.from) || '').slice(0, 10), to: String((a && a.to) || '').slice(0, 10) };
+      return { text: clean(a && a.text), on: a && a.on !== false, from: String((a && a.from) || '').slice(0, 10), to: String((a && a.to) || '').slice(0, 10), startAt: String((a && a.startAt) || ''), duration: Math.max(1, Math.min(1440, Number(a && a.duration) || 1)) };
     }).filter(function (a) { return a.text; });
   }
 
   function loadRemote() {
     if (!remote) { try { remote = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) { remote = null; } }
     var c = cfg();
-    if (remote && remote.url === c.url && Date.now() - remote.at < 30 * 60000) return Promise.resolve(remote.ads);
+    if (remote && remote.url === c.url && Date.now() - remote.at < 30000) return Promise.resolve(remote.ads);
+    if (attemptedUrl === c.url && Date.now() - attempted < 30000) return Promise.resolve(remote && remote.url === c.url ? remote.ads : []);
     if (!/^https:\/\//i.test(c.url)) return Promise.resolve([]);
-    return Net.text(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + 't=' + Math.floor(Date.now() / 600000), 15000).then(function (t) {
+    attempted = Date.now(); attemptedUrl = c.url;
+    return Net.text(c.url + (c.url.indexOf('?') < 0 ? '?' : '&') + 't=' + Math.floor(Date.now() / 30000), 15000).then(function (t) {
       var ads = parse(JSON.parse(t));
       remote = { url: c.url, at: Date.now(), ads: ads };
       try { localStorage.setItem(CACHE, JSON.stringify(remote)); } catch (e) { /* ignore */ }
@@ -53,18 +56,29 @@ var Ads = (function () {
     return true;
   }
 
+  function timed(a) {
+    var minutes = Math.max(1, Math.min(1440, Number(a.duration) || 1));
+    var at = Date.parse(a.startAt || '');
+    if (!isFinite(at)) {
+      var key = 'grinta_ad_seen_' + encodeURIComponent(a.text).slice(0, 300);
+      try { at = Number(localStorage.getItem(key)); if (!at) { at = Date.now(); localStorage.setItem(key, String(at)); } }
+      catch (e) { at = Date.now(); }
+    }
+    return Date.now() >= at && Date.now() < at + minutes * 60000;
+  }
+
   /* Ads to show now: this TV's own first, then the shared ones, without repeats. */
   function current() {
     return loadRemote().then(function (r) {
       var seen = {}, out = [];
-      local().concat(r).forEach(function (a) { if (live(a) && !seen[a.text]) { seen[a.text] = 1; out.push(a.text); } });
+      local().concat(r).forEach(function (a) { if (live(a) && timed(a) && !seen[a.text]) { seen[a.text] = 1; out.push(a.text); } });
       return out;
     });
   }
 
   /* The text to paste into ads.json on GitHub so every TV gets these ads. */
   function exportJson() {
-    return JSON.stringify({ ads: local().map(function (a) { var o = { text: a.text }; if (!a.on) o.on = false; if (a.from) o.from = a.from; if (a.to) o.to = a.to; return o; }) }, null, 2);
+    return JSON.stringify({ ads: local().map(function (a) { var o = { text: a.text }; if (!a.on) o.on = false; if (a.from) o.from = a.from; if (a.to) o.to = a.to; if (a.startAt) o.startAt = a.startAt; if (a.duration) o.duration = a.duration; return o; }) }, null, 2);
   }
 
   function editUrl() {
@@ -134,13 +148,18 @@ var AdsAdmin = (function () {
     t.input.style.direction = 'rtl';
     var from = App.field('يبدأ من (اختياري، مثلاً 2026-12-25)', a.from || '', 'text', 'YYYY-MM-DD');
     var to = App.field('ينتهي في (اختياري)', a.to || '', 'text', 'YYYY-MM-DD');
+    var start = App.field('وقت البداية اختياري ISO مع المنطقة الزمنية', a.startAt || '', 'text', '2026-12-25T18:00:00+02:00');
+    var duration = App.field('مدة العرض بالدقائق', String(a.duration || 1), 'text', '1');
     var okDate = function (s) { return !s || /^\d{4}-\d{2}-\d{2}$/.test(s); };
     var acts = [{ label: 'حفظ', primary: true, fn: function () {
       var txt = Ads.clean(t.input.value);
       if (!txt) return U.toast('اكتب نص الإعلان');
       var f = from.input.value.trim(), e = to.input.value.trim();
       if (!okDate(f) || !okDate(e)) return U.toast('اكتب التاريخ كده: 2026-12-25');
-      var item = { text: txt, on: a.on !== false, from: f, to: e };
+      var mins = Number(duration.input.value);
+      if (!Number.isFinite(mins) || mins < 1 || mins > 1440) return U.toast('المدة من دقيقة لحد 1440 دقيقة');
+      if (start.input.value && !isFinite(Date.parse(start.input.value))) return U.toast('راجع وقت البداية');
+      var item = { text: txt, on: a.on !== false, from: f, to: e, startAt: start.input.value.trim() || new Date().toISOString(), duration: mins };
       if (i >= 0) list[i] = item; else list.push(item);
       Ads.saveLocal(list); Ads.shareWithPhone(); App.closeModal(); App.refreshTicker(); panel(onDone);
     } }];
@@ -150,7 +169,7 @@ var AdsAdmin = (function () {
       acts.push({ label: 'حذف', fn: function () { list.splice(i, 1); Ads.saveLocal(list); Ads.shareWithPhone(); App.closeModal(); App.refreshTicker(); panel(onDone); } });
     }
     acts.push({ label: 'رجوع', fn: function () { App.closeModal(); panel(onDone); } });
-    App.modal({ title: i >= 0 ? 'تعديل إعلان' : 'إعلان جديد', body: [t.el, from.el, to.el], focus: t.el, actions: acts });
+    App.modal({ title: i >= 0 ? 'تعديل إعلان' : 'إعلان جديد', body: [t.el, from.el, to.el, start.el, duration.el], focus: t.el, actions: acts });
   }
 
   function publish(onDone) {

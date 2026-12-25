@@ -123,7 +123,12 @@ var Player = (function () {
     if (Store.isFav(it.key)) sub.push('★ في المفضلة');
     U.$('#pl-sub').textContent = sub.join(' · ');
     var logo = U.$('#pl-logo');
-    if (it.logo) { logo.src = it.logo; logo.style.visibility = 'visible'; logo.onerror = function () { logo.style.visibility = 'hidden'; }; }
+    var artwork = state.kind === 'live' ? Logos.get(it.name) || it.logo : it.logo;
+    if (artwork) {
+      logo.onerror = function () { if (state.kind !== 'live' || !Logos.fallback(logo,it.name)) logo.style.visibility = 'hidden'; };
+      logo.style.visibility = 'visible';
+      logo.src = state.kind==='live' ? Logos.src(artwork) : artwork;
+    }
     else logo.style.visibility = 'hidden';
     U.$('#pl-epg').innerHTML = '';
     U.$('#pl-progress').classList.toggle('hidden', !isVodLike());
@@ -213,10 +218,12 @@ var Player = (function () {
     var step = state.chain[state.attempt];
     var tok = state.token;
     if (!step) {
+      if (state.panel) closePanel();
+      if (state.bar) closeBar();
       busy(false);
       var tried = (state.log || []).map(function (x) { return U.esc(x.name + ': ' + x.why); }).join('<br>');
       errBox.innerHTML = 'مش قادر أشغّل ده دلوقتي.<br><span class="muted small">ممكن يكون السيرفر واقف أو الرابط اتغيّر. جرّب' +
-        (state.kind === 'live' ? ' قناة تانية بـ فوق/تحت، أو' : '') + ' اضغط رجوع وجرّب تاني بعد شوية.</span>' +
+        (state.kind === 'live' ? ' قناة تانية بـ فوق/تحت، أو' : '') + ' اضغط OK لإعادة المحاولة أو رجوع للخروج.</span>' +
         (tried ? '<div class="pl-tried">' + tried + '</div>' : '');
       errBox.classList.remove('hidden');
       try { localStorage.setItem('sobhy_lastplay', JSON.stringify({ at: Date.now(), name: state.item && state.item.name, kind: state.kind, log: state.log })); } catch (e) { /* ignore */ }
@@ -370,7 +377,12 @@ var Player = (function () {
       else if (!state.stallAt || state.lastPos !== pos) {
         state.stallAt = Date.now();
         state.lastPos = pos;
-      } else if (Date.now() - state.stallAt > 20000 && state.recoveries < 2) {
+      } else if (Date.now() - state.stallAt > 20000) {
+        if (state.recoveries >= 2) {
+          state.attempt = state.chain.length;
+          startAttempt();
+          return;
+        }
         state.recoveries++;
         state.stallAt = 0;
         U.toast('البث وقف · بنعيد الاتصال ' + state.recoveries + '/2');
@@ -639,6 +651,7 @@ var Player = (function () {
 
   /* ---------- main API ---------- */
   function play(item, opts) {
+    if (typeof Devotional !== 'undefined' && Devotional.current()) Devotional.stop();
     opts = opts || {};
     if (typeof Trailer !== 'undefined') Trailer.silence();
     if (typeof Radio !== 'undefined' && (Radio.playing() || Radio.loading())) Radio.stop();
@@ -776,6 +789,13 @@ var Player = (function () {
   }
 
   function handle(e) {
+    if (state.open && e.keyCode === KEY.ENTER && !state.panel && !state.bar && !state.prompt &&
+        state.chain.length && state.attempt >= state.chain.length && !errBox.classList.contains('hidden')) {
+      state.attempt = state.recoveries = 0;
+      state.log = [];
+      startAttempt();
+      return true;
+    }
     // A key press counts as the viewer's go-ahead, which lets a muted player turn its sound on.
     if (state.engine && state.engine !== 'avplay' && video && video.muted) { try { video.muted = false; video.volume = 1; var p0 = video.play(); if (p0 && p0.catch) p0.catch(function () {}); } catch (x) { /* ignore */ } }
     if (!state.open) return false;

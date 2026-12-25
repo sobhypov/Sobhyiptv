@@ -49,6 +49,30 @@ var News = (function () {
     });
   }
 
+  function category(n) {
+    var s = String(n.title || '') + ' ' + String(n.source || '');
+    if (/رياضة|رياضي|كرة|مباراة|دوري|منتخب|أهداف|كأس|لاعب|نادي/.test(s)) return 'sports';
+    if (/فيلم|أفلام|سينما|مهرجان|ممثل|ممثلة|أغنية|فنان|فنّان|دراما|مسلسل|مسلسلات|موسيقى|غناء/.test(s)) return 'arts';
+    if (/سياسة|سياسي|رئيس|حكومة|وزير|برلمان|انتخابات|دبلوماسي|وزارة|حزب|حرب|جيش/.test(s)) return 'politics';
+    return 'other';
+  }
+  function mediaUpdates() {
+    var p = Store.get('newsPrefs') || {};
+    if (p.movies === false && p.series === false) return Promise.resolve([]);
+    return Catalog.load().then(function (c) {
+      var out = [], now = Date.now();
+      [['movies','فيلم جديد'],['series','مسلسل جديد أو محدث']].forEach(function (g) {
+        if (p[g[0]] === false) return;
+        (c[g[0]] || []).forEach(function (x) {
+          var at = Number(x.added) * 1000;
+          if (at > 0 && at <= now && now - at < 48 * 3600000)
+            out.push({ title: 'تنويه · ' + g[1] + ' · ' + x.name, source: 'مكتبة التطبيق', date: new Date(at) });
+        });
+      });
+      return out.sort(function (a,b) { return b.date-a.date; }).slice(0,8);
+    }).catch(function () { return []; });
+  }
+  function allowed(n) { var p = Store.get('newsPrefs') || {}; return p[category(n)] !== false; }
   function loadAll() {
     var feeds = Store.get('feeds');
     var failed = 0;
@@ -57,7 +81,7 @@ var News = (function () {
       var all = [];
       lists.forEach(function (l) { all = all.concat(l.slice(0, 8)); });
       all.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
-      return all;
+      return all.filter(allowed);
     });
   }
 
@@ -71,5 +95,5 @@ var News = (function () {
     return U.dateShort(d);
   }
 
-  return { load: load, loadAll: loadAll, ago: ago, parse: parse };
+  return { load: load, loadAll: loadAll, ago: ago, parse: parse, category: category, mediaUpdates: mediaUpdates };
 })();

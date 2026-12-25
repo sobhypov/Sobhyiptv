@@ -100,6 +100,7 @@ var Radio = (function () {
   }
 
   function play(st) {
+    if (typeof Devotional !== 'undefined' && Devotional.current()) Devotional.stop();
     if (typeof Trailer !== 'undefined') Trailer.silence();
     cur = st;
     retry = 0;

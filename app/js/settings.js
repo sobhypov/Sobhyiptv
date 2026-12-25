@@ -7,7 +7,7 @@ Screens.settings = {
     { id: 'look', name: 'الشكل', icon: 'tv', re: /^(الثيم|الشريط اللي تحت|شريط «تابعنا»)/ },
     { id: 'ball', name: 'الكورة', icon: 'ball', re: /^(الدوريات|تنبيهات الماتشات)/ },
     { id: 'family', name: 'العيلة', icon: 'people', re: /^(ملفات المشاهدة|وضع الأطفال|قفل الكبار)/ },
-    { id: 'content', name: 'المحتوى', icon: 'news', re: /^(دليل البرامج|مصادر الأخبار|الصلاة والطقس|التقييمات أونلاين)/ },
+    { id: 'content', name: 'المحتوى', icon: 'news', re: /^(دليل البرامج|مصادر الأخبار|الصلاة والطقس|إشعارات الصلاة|تصنيفات الأخبار|التقييمات أونلاين)/ },
     { id: 'play', name: 'التشغيل والمساعدة', icon: 'play', re: /^(المشغّل|عام)/ }
   ],
 
@@ -85,7 +85,7 @@ Screens.settings = {
     var keepFocus = Nav.current() && self.inner.contains(Nav.current()) ? Nav.current().textContent : null;
     var connection = window.__SOBHY_STORE ? 'تطبيق سامسونج مستقل · اتصال مباشر' :
       'الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه');
-    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة ' + U.esc(version) + ' · ' + U.esc(connection) + '</div>'));
+    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">Grinta IPTV نسخة ' + U.esc(version) + ' · ' + U.esc(connection) + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -209,13 +209,13 @@ Screens.settings = {
     /* Bottom bar: news or ads */
     var ac = Ads.cfg();
     var sAd = self.section('الشريط اللي تحت');
-    var modeNames = { news: 'الأخبار', ads: 'الإعلانات' };
+    var modeNames = { auto: 'إعلانات مؤقتة ثم أخبار', news: 'الأخبار فقط', ads: 'الإعلانات المتاحة ثم أخبار' };
     self.row(sAd, 'الشريط بيعرض', modeNames[ac.mode], function () {
-      var c = Ads.cfg(); c.mode = c.mode === 'ads' ? 'news' : 'ads'; Ads.saveCfg(c); Ads.shareWithPhone(); App.refreshTicker();
+      var c = Ads.cfg(); c.mode = ({ auto: 'news', news: 'ads', ads: 'auto' })[c.mode] || 'auto'; Ads.saveCfg(c); Ads.shareWithPhone(); App.refreshTicker();
       this.querySelector('.val').textContent = modeNames[c.mode];
       if (c.mode === 'ads' && !Ads.local().length) U.toast('لسه مفيش إعلانات، ضيفها من «لوحة الإعلانات». لحد ما تضيف هيفضل يعرض الأخبار.');
     });
-    if (!window.__SOBHY_STORE) self.row(sAd, 'لوحة الإعلانات', 'إضافة وتعديل ونشر (بالرمز)', function () { AdsAdmin.open(function () { self.build(); }); });
+    self.row(sAd, 'لوحة الإعلانات', 'إضافة وتعديل ونشر (بالرمز)', function () { AdsAdmin.open(function () { self.build(); }); });
     var spNames = { slow: 'بطيء', normal: 'عادي', fast: 'سريع' }, spOrder = ['slow', 'normal', 'fast'];
     self.row(sAd, 'سرعة الإعلانات', spNames[ac.speed], function () {
       var c = Ads.cfg(); c.speed = spOrder[(spOrder.indexOf(c.speed) + 1) % 3]; Ads.saveCfg(c); App.refreshTicker();
@@ -270,6 +270,31 @@ Screens.settings = {
         } },
         { label: 'إلغاء', fn: App.closeModal }
       ] });
+    });
+
+    var sP = self.section('إشعارات الصلاة');
+    var pn = Devotional.prefs();
+    var states = { true: 'شغال', false: 'مقفول' };
+    [['reminders','التنبيه قبل الصلاة'],['atPrayer','التنبيه عند الأذان'],['sound','صوت تنبيه عند الأذان']].forEach(function (entry) {
+      self.row(sP, entry[1], states[pn[entry[0]]], function () {
+        var p = Devotional.prefs(); p[entry[0]] = !p[entry[0]]; Devotional.save(p); this.querySelector('.val').textContent = states[p[entry[0]]];
+      });
+    });
+    self.row(sP, 'التنبيه قبل الصلاة بـ', pn.lead + ' دقيقة', function () {
+      var p = Devotional.prefs(), a = [5,10,15,30]; p.lead = a[(a.indexOf(p.lead)+1)%a.length]; Devotional.save(p);
+      this.querySelector('.val').textContent = p.lead + ' دقيقة';
+    });
+    var storyF = App.field('رابط JSON لمكتبة قصص صوتية مرخصة (HTTPS)', pn.storyUrl, 'url', 'https://');
+    storyF.input._onDone = function () { var p = Devotional.prefs(); p.storyUrl = storyF.input.value.trim(); Devotional.save(p); Nav.focus(storyF.el); };
+    sP.appendChild(storyF.el);
+    self.row(sP, 'جرّب إشعار الصلاة', null, function () { Devotional.popup('موعد الصلاة قريب', 'متبقي 15 دقيقة على الصلاة التالية'); });
+    var sN = self.section('تصنيفات الأخبار');
+    [['politics','السياسة'],['sports','الرياضة'],['arts','الفن'],['movies','أفلام جديدة'],['series','مسلسلات جديدة'],['other','أخبار عامة']].forEach(function (entry) {
+      var n = Store.get('newsPrefs') || {};
+      self.row(sN, entry[1], states[n[entry[0]] !== false], function () {
+        var n = Store.get('newsPrefs') || {}; n[entry[0]] = n[entry[0]] === false; Store.set('newsPrefs', n);
+        this.querySelector('.val').textContent = states[n[entry[0]]]; App.refreshTicker();
+      });
     });
 
     /* Match alerts */
@@ -359,7 +384,7 @@ Screens.settings = {
         Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
       });
     }, 'danger');
-    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV ' + U.esc(version) + ' · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
+    var about = h('<div class="hint" style="padding:0 10px">Grinta IPTV ' + U.esc(version) + ' · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
     s7.appendChild(about);
     self.show(self.group);
     // A change rebuilds the page: stay on the same row.
@@ -399,38 +424,4 @@ var TVUpdate = (function () {
     return match ? match[1] : '?';
   }
   return { version:version };
-})();
-
-if (!window.__SOBHY_STORE) TVUpdate.check = (function () {
-  var checking = false, version = TVUpdate.version;
-  function newer(a, b) {
-    var x = a.split('.'), y = b.split('.');
-    for (var i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i];
-    return false;
-  }
-  function check() {
-    if (checking) return;
-    checking = true;
-    U.toast('بنفحص أحدث نسخة على GitHub…');
-    var repo = 'sobhypov/Sobhyiptv';
-    var hash;
-    Net.json('https://api.github.com/repos/' + repo + '/commits/main', 10000).then(function (data) {
-      if (!data || !/^[0-9a-f]{40}$/.test(data.sha)) throw Error('commit');
-      hash = data.sha;
-      return Net.json('https://cdn.jsdelivr.net/gh/' + repo.toLowerCase() + '@' + hash + '/package.json', 10000);
-    }).then(function (pkg) {
-      checking = false;
-      if (!pkg || pkg.name !== 'sobhyiptv' || !/^\d+\.\d+\.\d+$/.test(pkg.version) || version() === '?') throw Error('version');
-      if (!newer(pkg.version, version())) return U.toast('نسختك محدثة · ' + version());
-      if (!/^\/module\//.test(location.pathname)) return U.toast('متاح إصدار ' + pkg.version + ' · أعد فتح التطبيق للتحديث');
-      App.confirm('فتح الإصدار ' + pkg.version + ' دلوقتي؟', function () {
-        var target = 'gh/' + repo.toLowerCase() + '@' + hash.slice(0,7);
-        location.replace('/module/' + encodeURIComponent(target) + '/app/index.html' + location.search);
-      });
-    }).catch(function () {
-      checking = false;
-      U.toast('تعذّر فحص التحديث · النسخة الحالية ' + version() + ' · جرّب تاني بعد شوية');
-    });
-  }
-  return check;
 })();

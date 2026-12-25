@@ -56,7 +56,8 @@ function threeCols(root, o) {
 function channelInfo(info, ch, onPlay) {
   if (!ch) { info.innerHTML = ''; info._ch = null; return; }
   info._ch = ch;
-  info.innerHTML = '<div class="ci-head">' + (ch.logo ? '<img class="ci-logo" src="' + U.esc(ch.logo) + '" onerror="this.style.display=\'none\'">' : '') +
+  ch.logo = Logos.get(ch.name) || ch.logo;
+  info.innerHTML = '<div class="ci-head">' + (ch.logo ? '<img class="ci-logo" src="' + U.esc(Logos.src(ch.logo)) + '" onerror="this.style.display=\'none\'">' : '') +
     '<div><div class="iname">' + U.esc(ch.name) + '</div><div class="imeta">' + U.esc(ch.group || '') + (ch.num ? ' · قناة ' + U.esc(ch.num) : '') +
     (ch.hasArchive ? ' · <span class="archive">' + ICONS.icon('history') + ' فيها إعادة</span>' : '') + '</div></div></div>' +
     '<div class="col-title"><span>دليل البرامج</span><span class="small">' + (ch.hasArchive ? 'OK على برنامج فات = إعادة' : '') + '</span></div><div class="ci-epg"></div>' +

@@ -10,6 +10,12 @@ function VList(el, opts) {
   this.index = 0;
   el.classList.add('vlist', 'focusable');
   el._vlist = this;
+  if(this.opts.clickable)el.addEventListener('click',function(e){
+    var row=e.target.closest('[data-vindex]');
+    if(!row||!el.contains(row))return;
+    self.index=Number(row.dataset.vindex);
+    Nav.focus(el);self.draw();self._notify();self.select();
+  });
   var self = this;
   this._notify = U.debounce(function () {
     if (self.opts.onFocusItem && self.items[self.index]) self.opts.onFocusItem(self.items[self.index], self.index);
@@ -38,7 +44,7 @@ VList.prototype.draw = function () {
   var end = Math.min(this.items.length, start + n);
   var html = '';
   for (var i = start; i < end; i++) {
-    html += '<div class="vrow' + (i === this.index ? ' sel' : '') + '" style="height:' + (this.rowH - 6) + 'px;margin-bottom:6px">' +
+    html += '<div data-vindex="'+i+'" class="vrow' + (i === this.index ? ' sel' : '') + '" style="height:' + (this.rowH - 6) + 'px;margin-bottom:6px">' +
       this.opts.render(this.items[i], i) + '</div>';
   }
   html += '<div class="vcount">' + (this.index + 1) + ' / ' + this.items.length + '</div>';

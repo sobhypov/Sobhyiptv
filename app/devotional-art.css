@@ -1,0 +1,38 @@
+.dev-carousel{display:flex;align-items:center;gap:16px;padding:10px 14px;margin:8px 0 14px;border:1px solid #b3945555;border-radius:16px;background:linear-gradient(120deg,#173b38,#202536);color:#fff}
+.dev-carousel-art{width:76px;height:82px;object-fit:cover;border-radius:12px;flex:none}
+.dev-carousel-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.dev-carousel-copy small{color:#e1c78c}.dev-carousel-copy strong{font-size:1.15em}
+.dev-carousel-actions{display:flex;gap:6px;flex-wrap:wrap}
+.dev-carousel-button{padding:5px 12px;border:1px solid #ffffff35;border-radius:9px;color:white;background:#ffffff14;cursor:pointer}
+.dev-avatar img,.dev-portrait img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.dev-avatar{overflow:hidden;flex:none}
+.dev-floating-player{position:fixed;bottom:9%;left:4%;z-index:35;max-width:38%;padding:10px 16px;background:#203a39;color:#fff;border:1px solid #b39455;border-radius:13px;cursor:pointer;direction:rtl}
+.dev-floating-player.dev-hidden{display:none}
+.dev-player-art{width:76px;height:76px;object-fit:cover;border-radius:12px;float:right;margin-inline-end:12px}
+.dev-player-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dev-player-panel input[type=range]{width:100%;min-height:30px;padding:0}
+.dev-player-clock{display:block;direction:ltr;text-align:center}
+.track-cover{width:42px;height:48px;object-fit:cover;border-radius:8px;flex:none}
+body[data-layout] .dev-floating-player{bottom:78px;left:12px;max-width:min(75vw,420px);font-size:14px;z-index:35}
+body[data-layout]:not([data-nav=rail]) .dev-floating-player{bottom:12px}
+.devotional-page{height:100%;min-height:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.devotional-page>.dev-head,.devotional-page>.dev-carousel,.devotional-page>.dev-crumb,
+.devotional-page>.field,.devotional-page>.dev-groups{flex:none}
+.devotional-page .dev-cols{flex:1;min-height:0;height:auto}
+.devotional-page .dev-list,.devotional-page .vlist{min-height:0}
+.devotional-page .dev-crumb{font-size:16px;color:var(--t2);padding:2px 8px}
+.devotional-page .dev-carousel{padding:5px 12px;margin:2px 0}
+.devotional-page .dev-carousel-art{width:54px;height:58px}
+.devotional-page .dev-head{flex-wrap:wrap}
+.devotional-page .vrow{cursor:pointer}
+#dev-floating-player.dev-floating-player:not(button){display:flex;align-items:center;gap:6px;max-width:72vw;
+  z-index:1500;pointer-events:auto;box-shadow:0 8px 24px #0008}
+#dev-floating-player.dev-hidden{display:none!important}
+.dev-mini-button{font:inherit;color:#fff;background:#ffffff18;border:1px solid #ffffff40;border-radius:10px;
+  padding:8px 12px;cursor:pointer;white-space:nowrap}
+.dev-mini-open{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.dev-mini-button.focused{outline:3px solid var(--ac,#e9b75e);background:#ffffff30}
+.dev-tv-player-info{display:flex;align-items:center;gap:14px}
+.dev-tv-player-info img{width:72px;height:76px;object-fit:cover;border-radius:10px}
+.dev-tv-player-info p{margin:2px 0}
+.dev-tv-player .modal-actions{display:flex;flex-wrap:wrap;gap:8px}

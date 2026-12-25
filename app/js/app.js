@@ -1,6 +1,6 @@
 /* App shell: sidebar, routing, remote keys, clock, news ticker, dialogs. */
 var App = (function () {
-  var order = ['home', 'live', 'vod', 'series', 'library', 'matches', 'tables', 'favorites', 'search', 'radio', 'news', 'free', 'settings'];
+  var order = ['home', 'live', 'vod', 'series', 'library', 'matches', 'tables', 'favorites', 'search', 'radio', 'devotional', 'news', 'inbox', 'free', 'settings'];
   var cur = null, curName = null;
   var api = {};
   var backArmed = 0;
@@ -15,6 +15,7 @@ var App = (function () {
       Nav.make(it, function () { api.go(name); });
       nav.appendChild(it);
     });
+    if(typeof Cloud!=='undefined' && typeof updateInboxBadge==='function')updateInboxBadge();
   }
 
   api.go = function (name, params) {
@@ -130,6 +131,13 @@ var App = (function () {
     if (Follow.alertOpen()) { if (Follow.handleAlert(e)) e.preventDefault(); return; }
     if (Player.isOpen()) { if (Player.handle(e)) e.preventDefault(); return; }
     var inInput = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if(!inInput && typeof Devotional!=='undefined' && Devotional.current() && U.$('#modal').classList.contains('hidden')){
+      if(k===KEY.PLAYPAUSE){Devotional.toggle();e.preventDefault();return;}
+      if(k===KEY.PLAY){if(!Devotional.playing())Devotional.toggle();e.preventDefault();return;}
+      if(k===KEY.PAUSE){if(Devotional.playing())Devotional.toggle();e.preventDefault();return;}
+      if(k===KEY.STOP){Devotional.stop();e.preventDefault();return;}
+      if(k===KEY.FF||k===KEY.RW){Devotional.seek(k===KEY.FF?15:-15);e.preventDefault();return;}
+    }
     if (Details.isOpen() && !inInput && U.$('#modal').classList.contains('hidden')) {
       if (k === KEY.BACK || k === KEY.ESC || k === KEY.BACKSPACE) { e.preventDefault(); Details.back(); return; }
       if (Nav.handle(e)) e.preventDefault();
@@ -160,7 +168,6 @@ var App = (function () {
 
   /* Next prayer and the temperature next to the clock. */
   function miniInfo() {
-    if (!Net.proxy) return;
     Promise.all([Daily.prayer(), Daily.weather()]).then(function (r) {
       var n = Daily.nextPrayer(r[0]), w = r[1];
       var parts = [];
@@ -174,6 +181,7 @@ var App = (function () {
   function runTicker(html, isAds) {
     var box = U.$('#ticker-text');
     var bar = U.$('#ticker');
+    if (tickerLast && tickerLast.html === html && tickerLast.isAds === !!isAds) return;
     bar.classList.toggle('ads', !!isAds);
     U.$('.ticker-label', bar).innerHTML = isAds ? ICONS.icon('bell') + ' ' + U.esc(Ads.cfg().label) : 'آخر الأخبار';
     box.innerHTML = html;
@@ -199,13 +207,18 @@ var App = (function () {
     else if (tickerLast) tickerLast.pos = pos;
   }, 20000);
 
+  var tickerRequest = 0;
   function newsTicker() {
-    News.loadAll().then(function (items) {
+    var requested = ++tickerRequest;
+    Promise.all([News.loadAll().catch(function () { return []; }), News.mediaUpdates().catch(function () { return []; })]).then(function (lists) {
+      var items = lists[1].concat(lists[0]);
+      if (requested !== tickerRequest) return;
       if (!items.length) { runTicker('مفيش أخبار دلوقتي. تقدر تراجع مصادر الأخبار من الإعدادات.', false); return; }
       runTicker(items.slice(0, 15).map(function (n) {
         return '<span style="margin:0 34px">' + U.esc(n.title) + ' <span class="muted small">(' + U.esc(n.source) + ')</span></span><span class="tdot"></span>';
       }).join(''), false);
     }, function () {
+      if (requested !== tickerRequest) return;
       if (window.__SOBHY_STORE) {
         runTicker('استخدم الأسهم للتنقل، وOK للاختيار، وزر الرجوع للعودة.', false);
         U.$('.ticker-label', U.$('#ticker')).textContent = 'دليل الاستخدام';
@@ -217,8 +230,10 @@ var App = (function () {
 
   /* The bottom bar shows the news, or the owner's ads when switched to ads in Settings. */
   function ticker() {
-    if (Ads.cfg().mode !== 'ads') return newsTicker();
+    var requested = ++tickerRequest;
+    if (Ads.cfg().mode === 'news') return newsTicker();
     Ads.current().then(function (ads) {
+      if (requested !== tickerRequest) return;
       if (!ads.length) return newsTicker();
       newAdCheck(ads);
       runTicker(ads.map(function (t) { return '<span class="ad-item">' + U.esc(t) + '</span><span class="ad-sep">' + ICONS.icon('star') + '</span>'; }).join(''), true);
@@ -267,6 +282,7 @@ var App = (function () {
     Kids.apply();
     Player.init();
     buildSidebar();
+    Devotional.begin();
     clock();
     setInterval(clock, 10000);
     document.addEventListener('keydown', onKey);
@@ -276,6 +292,7 @@ var App = (function () {
       api.releaseMediaModal();
       try { if (Player.isOpen()) Player.close(); } catch (e) { /* ignore */ }
       try { if (Radio.playing() || Radio.loading()) Radio.stop(); } catch (e) { /* ignore */ }
+      try { Devotional.stop(); } catch (e) { /* ignore */ }
       try { Trailer.silence(); } catch (e) { /* ignore */ }
     };
     document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); });
@@ -288,7 +305,7 @@ var App = (function () {
       Promo.start();
       if (!window.__SOBHY_STORE) PhoneRemote.start();
       miniInfo();
-      setInterval(ticker, 10 * 60 * 1000);
+      setInterval(ticker, 15000);
       Ads.shareWithPhone();
       // When the service comes up later, start what needs it.
       Net.onProxy(function () { PhoneRemote.start(); Ads.shareWithPhone(); if (curName === 'settings' && Screens.settings.build) { try { Screens.settings.build(); } catch (e) { /* ignore */ } } if (curName === 'account') api.go('account'); });
