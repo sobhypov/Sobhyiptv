@@ -63,8 +63,8 @@ window.__SOBHY_STANDALONE = true;
   function fromSha(sha) {
     var base = 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + sha.slice(0, 7) + '/app/';
     get(base + 'index.html', 7000, function (t) {
-      var v = /js\/app\.js\?v=(\d+)\.(\d+)/.exec(t);
-      if (!v || +v[1] < 2 || (+v[1] === 2 && +v[2] < 9)) return local();
+      var v = /js\/app\.js\?v=(\d+)\.(\d+)\.(\d+)/.exec(t);
+      if (!v || +v[1] < 2 || (+v[1] === 2 && (+v[2] < 9 || (+v[2] === 9 && +v[3] < 1)))) return local();
       try { localStorage.setItem('sobhy_wgt_sha', sha); } catch (e) { /* ignore */ }
       boot(base, t);
     }, local);

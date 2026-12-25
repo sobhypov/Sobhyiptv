@@ -61,6 +61,20 @@ with sync_playwright() as pw:
         App.go('settings');
     }""")
     print('PASS profiles, M3U and programme reminder')
+    page.evaluate("Nav.focus(Screens.settings.tabs.play)")
+    import json
+    version = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text())['version']
+    assert page.evaluate("TVUpdate.version()") == version
+    assert page.locator('.settings').inner_text().count(version) >= 3
+    page.evaluate("""() => {
+      window.originalJson = Net.json;
+      Net.json = async url => url.includes('commits/main') ? {sha:'a'.repeat(40)} :
+        {name:'sobhyiptv',version:TVUpdate.version()};
+      TVUpdate.check();
+    }""")
+    page.get_by_text('نسختك محدثة').first.wait_for()
+    page.evaluate("() => { Net.json = window.originalJson; }")
+    print('PASS settings version and manual update check')
     def select(text):
         page.evaluate("Nav.focus(Screens.settings.tabs.content)")
         row = page.locator('.settings .row').filter(has_text=text).first

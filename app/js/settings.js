@@ -81,8 +81,9 @@ Screens.settings = {
   build: function () {
     var self = this;
     self.inner.innerHTML = '';
+    var version = TVUpdate.version();
     var keepFocus = Nav.current() && self.inner.contains(Nav.current()) ? Nav.current().textContent : null;
-    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.9.0 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
+    self.inner.appendChild(h('<div class="hint" data-g="play" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة ' + U.esc(version) + ' · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');
@@ -346,12 +347,13 @@ Screens.settings = {
 
     /* Reset */
     var s7 = self.section('عام');
+    self.row(s7, 'فحص تحديث التطبيق', version, TVUpdate.check, 'btn');
     self.row(s7, 'رجّع كل الإعدادات للأصل', null, function () {
       App.confirm('ده هيمسح الاشتراك والمفضلة وكل الإعدادات من التليفزيون. متأكد؟', function () {
         Store.reset(); IPTV.reset(); self.draft = { type: 'xtream' }; self.build(); U.toast('رجعت الإعدادات للأصل');
       });
     }, 'danger');
-    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV 2.7 · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
+    var about = h('<div class="hint" style="padding:0 10px">SobhyIPTV ' + U.esc(version) + ' · التطبيق مفيهوش أي اشتراك أو قنوات مدفوعة، وبيشغّل الاشتراك اللي إنت بتكتبه بس. القنوات المجانية من قوائم iptv-org العامة. الماتشات والجداول من ESPN و365Scores، ولوجوهات القنوات من قاعدة iptv-org، والصلاة من Aladhan، والطقس من Open-Meteo، والراديو من radio-browser.info.</div>');
     s7.appendChild(about);
     self.show(self.group);
     // A change rebuilds the page: stay on the same row.
@@ -381,3 +383,44 @@ Screens.settings = {
     App.modal({ title: i >= 0 ? 'تعديل مصدر' : 'مصدر أخبار جديد', body: [nameF.el, urlF.el], actions: actions, focus: nameF.el });
   }
 };
+
+/* The UI version comes from the loaded app bundle. The background service
+ * and the TizenBrew module listing have independent version numbers. */
+var TVUpdate = (function () {
+  var checking = false;
+  function version() {
+    var script = document.querySelector('script[src*="js/app.js?v="]');
+    var match = script && /[?&]v=(\d+\.\d+\.\d+)/.exec(script.src);
+    return match ? match[1] : '?';
+  }
+  function newer(a, b) {
+    var x = a.split('.'), y = b.split('.');
+    for (var i = 0; i < 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i];
+    return false;
+  }
+  function check() {
+    if (checking) return;
+    checking = true;
+    U.toast('بنفحص أحدث نسخة على GitHub…');
+    var repo = 'sobhypov/Sobhyiptv';
+    var hash;
+    Net.json('https://api.github.com/repos/' + repo + '/commits/main', 10000).then(function (data) {
+      if (!data || !/^[0-9a-f]{40}$/.test(data.sha)) throw Error('commit');
+      hash = data.sha;
+      return Net.json('https://cdn.jsdelivr.net/gh/' + repo.toLowerCase() + '@' + hash + '/package.json', 10000);
+    }).then(function (pkg) {
+      checking = false;
+      if (!pkg || pkg.name !== 'sobhyiptv' || !/^\d+\.\d+\.\d+$/.test(pkg.version) || version() === '?') throw Error('version');
+      if (!newer(pkg.version, version())) return U.toast('نسختك محدثة · ' + version());
+      if (!/^\/module\//.test(location.pathname)) return U.toast('متاح إصدار ' + pkg.version + ' · أعد فتح التطبيق للتحديث');
+      App.confirm('فتح الإصدار ' + pkg.version + ' دلوقتي؟', function () {
+        var target = 'gh/' + repo.toLowerCase() + '@' + hash.slice(0,7);
+        location.replace('/module/' + encodeURIComponent(target) + '/app/index.html' + location.search);
+      });
+    }).catch(function () {
+      checking = false;
+      U.toast('تعذّر فحص التحديث · النسخة الحالية ' + version() + ' · جرّب تاني بعد شوية');
+    });
+  }
+  return { version:version, check:check };
+})();
