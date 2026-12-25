@@ -28,7 +28,7 @@ Screens.settings = {
   build: function () {
     var self = this;
     self.inner.innerHTML = '';
-    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.5.0 · الخدمة: ' + (Net.proxy ? 'شغالة' : 'مش شغالة لسه') + '</div>'));
+    self.inner.appendChild(h('<div class="hint" style="padding:0 10px 10px;font-size:20px">SobhyIPTV نسخة 2.5.1 · الخدمة: ' + (Net.proxy ? 'شغالة (' + (Net.status.version || '?') + ')' : 'مش شغالة لسه') + '</div>'));
 
     /* Account */
     var sub = Store.get('sub');

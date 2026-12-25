@@ -430,6 +430,23 @@ var proxyServer = http.createServer(function (req, res) {
       return handleProbe(req, res, q);
     case '/logos':
       return handleLogos(req, res, q);
+    case '/logos-status':
+      return sendJson(req, res, 200, { loaded: !!logoDb.map, loading: !!logoDb.loading, count: logoDb.count, error: logoDb.error, at: logoDb.at });
+    case '/remote-tokens':
+      // The app keeps the phones' sign-ins on the TV, so a phone stays linked after the service restarts.
+      if (req.method === 'POST') {
+        var body = '';
+        req.on('data', function (c) { body += c; if (body.length > 20000) { body = ''; req.destroy(); } });
+        req.on('end', function () {
+          try {
+            var t = JSON.parse(body || '{}').tokens || {};
+            Object.keys(t).slice(0, 10).forEach(function (k) { if (/^[a-f0-9]{20,64}$/.test(k) && Number(t[k]) > Date.now()) remote.tokens[k] = Number(t[k]); });
+          } catch (e) { /* ignore */ }
+          sendJson(req, res, 200, { ok: true });
+        });
+        return;
+      }
+      return sendJson(req, res, 200, { tokens: remote.tokens });
     case '/diag-share':
       if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
       return handleDiagShare(req, res);
@@ -586,8 +603,8 @@ function handleRemote(req, res, parsed, send) {
       var tok = newToken();
       var keys = Object.keys(remote.tokens);
       if (keys.length >= 10) delete remote.tokens[keys[0]];
-      remote.tokens[tok] = now + 30 * 86400000;
-      res.writeHead(303, { 'Set-Cookie': 'sobhy_remote=' + tok + '; Max-Age=2592000; HttpOnly; SameSite=Strict; Path=/', Location: '/remote', 'Cache-Control': 'no-store' });
+      remote.tokens[tok] = now + 365 * 86400000;
+      res.writeHead(303, { 'Set-Cookie': 'sobhy_remote=' + tok + '; Max-Age=31536000; HttpOnly; SameSite=Strict; Path=/', Location: '/remote', 'Cache-Control': 'no-store' });
       return res.end();
     });
   }
@@ -610,7 +627,7 @@ function handleRemote(req, res, parsed, send) {
 }
 
 /* ---------- channel logos from the iptv-org database ---------- */
-var logoDb = { at: 0, map: null, loading: null };
+var logoDb = { at: 0, map: null, loading: null, error: '', count: 0 };
 function logoKey(name) {
   return String(name || '').toLowerCase()
     .replace(/\b(fhd|uhd|hd|sd|4k|8k|hq|lq|low|mini|nano|pure|h\.?265|hevc|h264|\d+(\.\d+)?\s?(k|m|mb|kb|fps)|\d\/\d+m|vip|backup|live|ar|arabic|en|fr|tv)\b/g, ' ')
@@ -622,7 +639,7 @@ function loadLogoDb(cb) {
   if (logoDb.loading) return logoDb.loading.push(cb);
   logoDb.loading = [cb];
   request('https://iptv-org.github.io/api/logos.json', 3, function (err, resp) {
-    var done = function (e, m) { var l = logoDb.loading || []; logoDb.loading = null; l.forEach(function (f) { f(e, m); }); };
+    var done = function (e, m) { logoDb.error = e ? String(e && e.message || e) : ''; var l = logoDb.loading || []; logoDb.loading = null; l.forEach(function (f) { f(e, m); }); };
     if (err) return done(err);
     var chunks = [];
     var body = decoded(resp);
@@ -642,7 +659,7 @@ function loadLogoDb(cb) {
           var k2 = k.replace(/(mena|arabia|arabic|middleeast|me|egypt|eg|ksa|uae|international|intl|max)$/, '');
           if (k2 && k2 !== k && (!map[k2] || map[k2].s < score - 1)) map[k2] = { u: l.url, s: score - 1 };
         });
-        logoDb.map = map; logoDb.at = Date.now();
+        logoDb.map = map; logoDb.at = Date.now(); logoDb.count = arr.length;
         done(null, map);
       } catch (e) { done(e); }
     });
@@ -651,8 +668,9 @@ function loadLogoDb(cb) {
 function handleLogos(req, res, q) {
   var names = String(q.n || '').split('|').slice(0, 300);
   loadLogoDb(function (err, map) {
-    if (err || !map) return sendJson(req, res, 200, {});
-    var out = {};
+    // _ok tells the app whether the list could be read; without it the app tries again later.
+    if (err || !map) return sendJson(req, res, 200, { _ok: false, _error: logoDb.error });
+    var out = { _ok: true };
     names.forEach(function (n) {
       var k = logoKey(n);
       var hit = map[k];
@@ -862,6 +880,8 @@ function listen(server, port, host, name) {
 }
 
 listen(proxyServer, PROXY_PORT, '127.0.0.1', 'proxy');
+// Read the logo list early, in the background, so the first channel list gets its logos at once.
+setTimeout(function () { loadLogoDb(function () {}); }, 15000);
 listen(setupServer, SETUP_PORT, '0.0.0.0', 'setup');
 
 module.exports = { version: VERSION };

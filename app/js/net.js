@@ -162,9 +162,9 @@ var Net = (function () {
     });
   };
 
-  api.local = function (path) {
+  api.local = function (path, ms) {
     if (!api.proxy) return Promise.reject(new Error('no service'));
-    return tfetch(api.proxy + path, 5000).then(function (r) { return r.json(); });
+    return tfetch(api.proxy + path, ms || 5000).then(function (r) { return r.json(); });
   };
 
   return api;

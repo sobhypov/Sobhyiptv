@@ -66,12 +66,35 @@ var PhoneRemote = (function () {
     });
   }
 
-  function start() { if (running) return; running = true; loop(); }
+  function start() { if (running) return; running = true; restoreTokens(); loop(); }
+
+  /* Phones stay linked: the sign-ins live on the TV and go back to the service after a restart. */
+  var TK = 'sobhy_remote_tokens', lastTk = '';
+  function restoreTokens() {
+    var saved = localStorage.getItem(TK);
+    if (saved && Net.proxy) fetch(Net.proxy + '/remote-tokens', { method: 'POST', body: JSON.stringify({ tokens: JSON.parse(saved) }), headers: { 'Content-Type': 'text/plain' } }).catch(function () {});
+    if (!restoreTokens.t) restoreTokens.t = setInterval(keepTokens, 20000);
+    setTimeout(keepTokens, 3000);
+  }
+  function keepTokens() {
+    if (!Net.proxy) return;
+    Net.local('/remote-tokens', 4000).then(function (j) {
+      var t = (j && j.tokens) || {};
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(TK) || '{}') || {}; } catch (e) { saved = {}; }
+      Object.keys(t).forEach(function (k) { saved[k] = t[k]; });
+      Object.keys(saved).forEach(function (k) { if (!(Number(saved[k]) > Date.now())) delete saved[k]; });
+      var keys = Object.keys(saved);
+      if (keys.length > 10) keys.slice(0, keys.length - 10).forEach(function (k) { delete saved[k]; });
+      var s = JSON.stringify(saved);
+      if (s !== lastTk) { lastTk = s; try { localStorage.setItem(TK, s); } catch (e) { /* ignore */ } }
+    }, function () {});
+  }
 
   /* Settings panel: QR to the remote page and the PIN. */
   function panel(parent) {
     var box = h('<div class="remote-panel panel"><div class="rp-qr"></div><div class="rp-txt"><b>تحكّم في التليفزيون من موبايلك</b>' +
-      '<ol><li>وصّل الموبايل على نفس الواي فاي</li><li>صوّر الكود بالكاميرا</li><li>اكتب الرمز مرة واحدة، وبعدها تقدر تتنقل وتكتب البحث من الموبايل</li></ol>' +
+      '<ol><li>وصّل الموبايل على نفس الواي فاي</li><li>صوّر الكود بالكاميرا</li><li>اكتب الرمز مرة واحدة بس. الموبايل بيفضل مربوط حتى لو قفلت التليفزيون</li><li>احفظ الصفحة على شاشة الموبايل الرئيسية (Add to Home Screen) علشان تفتحها بلمسة</li></ol>' +
       '<div class="rp-link muted"></div></div></div>');
     parent.appendChild(box);
     Net.local('/setup-info').then(function (inf) {

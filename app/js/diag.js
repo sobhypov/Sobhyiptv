@@ -94,6 +94,13 @@ var Diag = (function () {
     add({ name: 'MSE (للمشغّلات الإضافية)', ok: !!window.MediaSource, why: window.MediaSource ? 'متاح' : 'مش متاح' });
 
     }).then(function () {
+      if (!Net.proxy) return;
+      return Net.local('/logos-status', 4000).then(function (st) {
+        var have = typeof Logos !== 'undefined' ? Logos.count() : 0;
+        add({ name: 'لوجوهات القنوات', ok: !!st.loaded && have > 0,
+          why: (st.loaded ? 'القائمة اتقرت (' + st.count + ' لوجو)' : st.loading ? 'الخدمة لسه بتقرا قائمة اللوجوهات' : 'القائمة ماتقرتش' + (st.error ? ': ' + st.error : '')) + ' · لقيت ' + have + ' لوجو لقنواتك' + (Logos.stats.error ? ' · ' + Logos.stats.error : '') });
+      }, function () { add({ name: 'لوجوهات القنوات', ok: false, why: 'الخدمة دي قديمة ومفيهاش اللوجوهات (نسخة ' + (Net.status.version || '?') + ')' }); });
+    }).then(function () {
       sec('النت');
       return Promise.all([
         fetchCheck('ESPN (الماتشات)', 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard'),
