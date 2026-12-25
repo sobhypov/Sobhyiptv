@@ -206,10 +206,31 @@ var App = (function () {
     if (Ads.cfg().mode !== 'ads') return newsTicker();
     Ads.current().then(function (ads) {
       if (!ads.length) return newsTicker();
+      newAdCheck(ads);
       runTicker(ads.map(function (t) { return '<span class="ad-item">' + U.esc(t) + '</span><span class="ad-sep">' + ICONS.icon('star') + '</span>'; }).join(''), true);
     });
   }
   api.refreshTicker = ticker;
+
+  /* A new ad: the bar's label blinks for a minute and a small card says so. The first time the
+     app runs, the ads already there count as seen. */
+  function newAdCheck(ads) {
+    var seen;
+    try { seen = JSON.parse(localStorage.getItem('sobhy_ads_seen') || 'null'); } catch (e) { seen = null; }
+    var fresh = seen ? ads.filter(function (t) { return seen.indexOf(t) < 0; }) : [];
+    try { localStorage.setItem('sobhy_ads_seen', JSON.stringify(ads.slice(0, 50))); } catch (e) { /* ignore */ }
+    if (!fresh.length) return;
+    var bar = U.$('#ticker');
+    bar.classList.add('ad-new');
+    clearTimeout(newAdCheck.t);
+    newAdCheck.t = setTimeout(function () { bar.classList.remove('ad-new'); }, 60000);
+    var pop = U.$('#ad-pop');
+    if (!pop) { pop = h('<div id="ad-pop" class="off"></div>'); document.body.appendChild(pop); }
+    pop.innerHTML = '<div class="ap-head">' + ICONS.icon('bell') + ' ' + (fresh.length > 1 ? 'فيه ' + fresh.length + ' إعلانات جديدة' : 'فيه إعلان جديد') + '</div><div class="ap-text">' + U.esc(fresh[0]) + '</div>';
+    setTimeout(function () { pop.classList.remove('off'); }, 30);
+    clearTimeout(newAdCheck.p);
+    newAdCheck.p = setTimeout(function () { pop.classList.add('off'); }, 9000);
+  }
 
   function registerKeys() {
     try {

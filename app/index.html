@@ -752,14 +752,22 @@ html.playing .promo.pos-bottom-left, html.playing .promo.pos-bottom-right { bott
 html.reduce-motion .pr-glow, html.reduce-motion .pr-user b { animation: none; }
 
 /* Ads ticker */
-#ticker.ads { background: linear-gradient(90deg, rgba(var(--ac-rgb), .16), rgba(0,0,0,.55) 30%, rgba(0,0,0,.55) 70%, rgba(var(--ac-rgb), .16)); }
-#ticker.ads .ticker-label { display: inline-flex; align-items: center; gap: 10px; background: linear-gradient(135deg, #ffcf5a, #ff8a3d); color: #1a1205; font-weight: 800; animation: adPulse 2.4s ease-in-out infinite; }
+/* The ads bar takes the current theme's accent colour, so it changes with the theme. */
+html #ticker.ads { background: linear-gradient(90deg, rgba(var(--ac-rgb), .22), rgba(0,0,0,.5) 30%, rgba(0,0,0,.5) 70%, rgba(var(--ac-rgb), .22)); border-top: 1px solid rgba(var(--ac-rgb), .45); }
+html #ticker.ads .ticker-label { display: inline-flex; align-items: center; gap: 10px; background: linear-gradient(135deg, rgba(var(--ac-rgb), 1), rgba(var(--ac-rgb), .7)); color: #0b0d12; font-weight: 800; animation: adPulse 2.4s ease-in-out infinite; }
+html #ticker.ads.ad-new .ticker-label { animation: adBlink 1s steps(2, jump-none) infinite; }
+@keyframes adBlink { 0% { opacity: 1; box-shadow: 0 0 30px rgba(var(--ac-rgb), 1); } 100% { opacity: .2; box-shadow: none; } }
+#ad-pop { position: fixed; left: 48px; bottom: 96px; z-index: 60; max-width: 620px; padding: 18px 24px; border-radius: 18px; background: rgba(12,14,20,.94); border: 2px solid rgba(var(--ac-rgb), .9); box-shadow: 0 0 40px rgba(var(--ac-rgb), .45); transition: opacity .3s, transform .3s; }
+#ad-pop.off { opacity: 0; transform: translateY(20px); pointer-events: none; }
+#ad-pop .ap-head { display: flex; align-items: center; gap: 10px; color: var(--ac); font-weight: 800; font-size: 24px; }
+#ad-pop .ap-head svg { width: 26px; height: 26px; }
+#ad-pop .ap-text { margin-top: 8px; font-size: 22px; color: #fff; line-height: 1.5; }
 #ticker.ads .ticker-label svg { width: 24px; height: 24px; animation: ring 1.4s ease-in-out infinite; transform-origin: 50% 10%; }
-.ad-item { display: inline-block; margin: 0 30px; font-weight: 800; color: #fff3c4; text-shadow: 0 0 10px rgba(255,200,80,.9), 0 0 22px rgba(255,140,60,.55); animation: adGlow 2.2s ease-in-out infinite; }
-.ad-sep { display: inline-flex; width: 22px; height: 22px; color: #ffcf5a; vertical-align: middle; }
+.ad-item { display: inline-block; margin: 0 30px; font-weight: 800; color: #fff; text-shadow: 0 0 10px rgba(var(--ac-rgb), .9), 0 0 22px rgba(var(--ac-rgb), .55); animation: adGlow 2.2s ease-in-out infinite; }
+.ad-sep { display: inline-flex; width: 22px; height: 22px; color: var(--ac); vertical-align: middle; }
 .ad-sep svg { width: 100%; height: 100%; }
-@keyframes adGlow { 50% { color: #fff; text-shadow: 0 0 16px rgba(255,220,120,1), 0 0 34px rgba(255,150,60,.8); } }
-@keyframes adPulse { 50% { box-shadow: 0 0 26px rgba(255,180,70,.8); } }
+@keyframes adGlow { 50% { color: #fff; text-shadow: 0 0 16px rgba(var(--ac-rgb), 1), 0 0 34px rgba(var(--ac-rgb), .8); } }
+@keyframes adPulse { 50% { box-shadow: 0 0 26px rgba(var(--ac-rgb), .8); } }
 html.reduce-motion .ad-item, html.reduce-motion #ticker.ads .ticker-label { animation: none; }
 .ads-json { direction: ltr; text-align: left; background: rgba(0,0,0,.35); border-radius: 12px; padding: 14px; font-size: 18px; max-height: 260px; overflow: hidden; white-space: pre-wrap; margin-top: 12px; }
 .ads-steps { margin: 6px 26px 10px 0; line-height: 1.8; font-size: 22px; }
@@ -911,43 +919,43 @@ html.kids-mode #app { grid-template-rows: 104px minmax(0, 1fr) 0; }
   <div id="toast" class="hidden"></div>
   <div id="screen-off" class="hidden"></div>
 
-  <script src="vendor/qrcode.js?v=2.4.0"></script>
-  <script src="js/util.js?v=2.4.0"></script>
-  <script src="js/logos.js?v=2.4.0"></script>
-  <script src="js/fuzzy.js?v=2.4.0"></script>
-  <script src="js/icons.js?v=2.4.0"></script>
-  <script src="js/themes.js?v=2.4.0"></script>
-  <script src="js/store.js?v=2.4.0"></script>
-  <script src="js/net.js?v=2.4.0"></script>
-  <script src="js/nav.js?v=2.4.0"></script>
-  <script src="js/vlist.js?v=2.4.0"></script>
-  <script src="js/iptv.js?v=2.4.0"></script>
-  <script src="js/history.js?v=2.4.0"></script>
-  <script src="js/parental.js?v=2.4.0"></script>
-  <script src="js/player.js?v=2.4.0"></script>
-  <script src="js/matches.js?v=2.4.0"></script>
-  <script src="js/news.js?v=2.4.0"></script>
-  <script src="js/ratings.js?v=2.4.0"></script>
-  <script src="js/catalog.js?v=2.4.0"></script>
-  <script src="js/daily.js?v=2.4.0"></script>
-  <script src="js/follow.js?v=2.4.0"></script>
-  <script src="js/promo.js?v=2.4.0"></script>
-  <script src="js/ads.js?v=2.4.0"></script>
-  <script src="js/hero.js?v=2.4.0"></script>
-  <script src="js/rails.js?v=2.4.0"></script>
-  <script src="js/screens.js?v=2.4.0"></script>
-  <script src="js/home.js?v=2.4.0"></script>
-  <script src="js/media.js?v=2.4.0"></script>
-  <script src="js/radio.js?v=2.4.0"></script>
-  <script src="js/details.js?v=2.4.0"></script>
-  <script src="js/search.js?v=2.4.0"></script>
-  <script src="js/tables.js?v=2.4.0"></script>
-  <script src="js/library.js?v=2.4.0"></script>
-  <script src="js/kids.js?v=2.4.0"></script>
-  <script src="js/remote.js?v=2.4.0"></script>
-  <script src="js/diag.js?v=2.4.0"></script>
-  <script src="js/settings.js?v=2.4.0"></script>
-  <script src="js/account.js?v=2.4.0"></script>
-  <script src="js/app.js?v=2.4.0"></script>
+  <script src="vendor/qrcode.js?v=2.4.1"></script>
+  <script src="js/util.js?v=2.4.1"></script>
+  <script src="js/logos.js?v=2.4.1"></script>
+  <script src="js/fuzzy.js?v=2.4.1"></script>
+  <script src="js/icons.js?v=2.4.1"></script>
+  <script src="js/themes.js?v=2.4.1"></script>
+  <script src="js/store.js?v=2.4.1"></script>
+  <script src="js/net.js?v=2.4.1"></script>
+  <script src="js/nav.js?v=2.4.1"></script>
+  <script src="js/vlist.js?v=2.4.1"></script>
+  <script src="js/iptv.js?v=2.4.1"></script>
+  <script src="js/history.js?v=2.4.1"></script>
+  <script src="js/parental.js?v=2.4.1"></script>
+  <script src="js/player.js?v=2.4.1"></script>
+  <script src="js/matches.js?v=2.4.1"></script>
+  <script src="js/news.js?v=2.4.1"></script>
+  <script src="js/ratings.js?v=2.4.1"></script>
+  <script src="js/catalog.js?v=2.4.1"></script>
+  <script src="js/daily.js?v=2.4.1"></script>
+  <script src="js/follow.js?v=2.4.1"></script>
+  <script src="js/promo.js?v=2.4.1"></script>
+  <script src="js/ads.js?v=2.4.1"></script>
+  <script src="js/hero.js?v=2.4.1"></script>
+  <script src="js/rails.js?v=2.4.1"></script>
+  <script src="js/screens.js?v=2.4.1"></script>
+  <script src="js/home.js?v=2.4.1"></script>
+  <script src="js/media.js?v=2.4.1"></script>
+  <script src="js/radio.js?v=2.4.1"></script>
+  <script src="js/details.js?v=2.4.1"></script>
+  <script src="js/search.js?v=2.4.1"></script>
+  <script src="js/tables.js?v=2.4.1"></script>
+  <script src="js/library.js?v=2.4.1"></script>
+  <script src="js/kids.js?v=2.4.1"></script>
+  <script src="js/remote.js?v=2.4.1"></script>
+  <script src="js/diag.js?v=2.4.1"></script>
+  <script src="js/settings.js?v=2.4.1"></script>
+  <script src="js/account.js?v=2.4.1"></script>
+  <script src="js/app.js?v=2.4.1"></script>
 </body>
 </html>
