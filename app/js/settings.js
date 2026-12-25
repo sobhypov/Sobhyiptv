@@ -273,6 +273,7 @@ Screens.settings = {
       this.querySelector('.val').textContent = routeNames[nx];
       if (nx === 'webaudio' && !Net.proxy) U.toast('Web Audio محتاج خدمة التطبيق تكون شغالة');
     });
+    s6.appendChild(h('<div class="hint" style="padding:4px 10px 10px">لو الصوت واطي على سماعة أو ساوند بار متوصلة بـ HDMI: إعدادات التليفزيون ← الصوت ← إعدادات الخبراء ← صيغة صوت الخرج الرقمي ← PCM.</div>'));
     var boostNames = { 1: 'من غير تعلية', 1.4: 'خفيفة', 1.8: 'متوسطة', 2.5: 'عالية', 3.5: 'عالية جدًا' };
     self.row(s6, 'تعلية الصوت (مع Web Audio)', boostNames[AudioRoute.boost()] || AudioRoute.boost(), function () {
       var order = [1, 1.4, 1.8, 2.5, 3.5];
